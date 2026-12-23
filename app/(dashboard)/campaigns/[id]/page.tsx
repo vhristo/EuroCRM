@@ -516,15 +516,20 @@ export default function CampaignDetailPage() {
                 {previewData.subject}
               </Typography>
               <Divider sx={{ mb: 2 }} />
+              {/* An empty sandbox blocks scripts and access to the app's session. */}
               <Box
-                dangerouslySetInnerHTML={{ __html: previewData.htmlBody }}
+                component="iframe"
+                title="Campaign preview"
+                sandbox=""
+                srcDoc={previewData.htmlBody}
                 sx={{
+                  display: 'block',
+                  width: '100%',
+                  height: 480,
                   border: '1px solid',
                   borderColor: 'divider',
                   borderRadius: 1,
-                  p: 2,
-                  minHeight: 200,
-                  bgcolor: 'background.paper',
+                  bgcolor: 'common.white',
                 }}
               />
             </Box>

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
 import { connectDB } from '@/lib/db'
 import { UpdateContactSchema } from '@/lib/validators/contactSchema'
+import { resolveCustomFields, customFieldSetPaths } from '@/lib/customFields'
 import Contact from '@/models/Contact'
 
 type RouteContext = { params: Promise<{ id: string }> }
@@ -50,9 +51,19 @@ export async function PUT(req: NextRequest, context: RouteContext) {
   try {
     await connectDB()
 
+    const { customFields, ...contactData } = parsed.data
+    const customFieldResult = await resolveCustomFields(
+      auth.organizationId,
+      'contacts',
+      customFields
+    )
+    if (!customFieldResult.ok) {
+      return NextResponse.json({ error: customFieldResult.error }, { status: 400 })
+    }
+
     const updated = await Contact.findOneAndUpdate(
       { _id: id, organizationId: auth.organizationId },
-      { $set: parsed.data },
+      { $set: { ...contactData, ...customFieldSetPaths(customFieldResult.values) } },
       { new: true, runValidators: true }
     ).lean<Record<string, unknown>>()
 

@@ -1,5 +1,6 @@
 import type { IWorkflowAction, WorkflowTrigger } from '@/types/workflow'
 import { replaceTemplateVars } from './templateReplacer'
+import { isUpdatableField, type WorkflowEntityName } from './updatableFields'
 
 export interface ActionContext {
   organizationId: string
@@ -137,13 +138,21 @@ async function executeUpdateField(
     return { success: false, error: 'update_field: entity has no id' }
   }
 
-  // Determine the model from trigger context
-  const ModelMap = await getModelMap()
-  const model = resolveModel(ModelMap, entity)
-
-  if (!model) {
+  const entityName = resolveEntityName(entity)
+  if (!entityName) {
     return { success: false, error: 'update_field: could not determine entity model' }
   }
+
+  // The field name is user input going into a $set. Never skip this check.
+  if (!isUpdatableField(entityName, field)) {
+    return {
+      success: false,
+      error: `update_field: "${field}" cannot be updated on ${entityName}`,
+    }
+  }
+
+  const ModelMap = await getModelMap()
+  const model = ModelMap[entityName]
 
   const resolvedValue =
     typeof value === 'string' ? replaceTemplateVars(value, entity) : value
@@ -283,7 +292,7 @@ type MongooseModel = {
   ) => Promise<unknown>
 }
 
-async function getModelMap(): Promise<Record<string, MongooseModel>> {
+async function getModelMap(): Promise<Record<WorkflowEntityName, MongooseModel>> {
   const [
     { default: Deal },
     { default: Contact },
@@ -306,19 +315,24 @@ async function getModelMap(): Promise<Record<string, MongooseModel>> {
  * Lead:    has `name` and `source`
  * Activity: has `done` and `subject`
  */
-function resolveModel(
-  ModelMap: Record<string, MongooseModel>,
-  entity: Record<string, unknown>
-): MongooseModel | null {
-  if ('stage' in entity && 'value' in entity) return ModelMap.Deal
-  if ('firstName' in entity && 'lastName' in entity) return ModelMap.Contact
-  if ('source' in entity && 'name' in entity) return ModelMap.Lead
-  if ('done' in entity && 'subject' in entity) return ModelMap.Activity
+function resolveEntityName(entity: Record<string, unknown>): WorkflowEntityName | null {
+  if ('stage' in entity && 'value' in entity) return 'Deal'
+  if ('firstName' in entity && 'lastName' in entity) return 'Contact'
+  if ('source' in entity && 'name' in entity) return 'Lead'
+  if ('done' in entity && 'subject' in entity) return 'Activity'
   return null
 }
 
+function resolveModel(
+  ModelMap: Record<WorkflowEntityName, MongooseModel>,
+  entity: Record<string, unknown>
+): MongooseModel | null {
+  const entityName = resolveEntityName(entity)
+  return entityName ? ModelMap[entityName] : null
+}
+
 function resolveTaggableModel(
-  ModelMap: Record<string, MongooseModel>,
+  ModelMap: Record<WorkflowEntityName, MongooseModel>,
   entity: Record<string, unknown>
 ): MongooseModel | null {
   if ('firstName' in entity && 'lastName' in entity) return ModelMap.Contact

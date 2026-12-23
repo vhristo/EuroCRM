@@ -19,6 +19,9 @@ export interface DealsListResponse {
   limit: number
 }
 
+/** The API's maximum page size. */
+const BOARD_PAGE_SIZE = 100
+
 export interface CreateDealInput {
   title: string
   /** Integer cents */
@@ -30,6 +33,7 @@ export interface CreateDealInput {
   probability?: number
   expectedCloseDate?: string
   notes?: string
+  customFields?: Record<string, unknown>
 }
 
 export interface UpdateDealInput {
@@ -44,6 +48,7 @@ export interface UpdateDealInput {
   expectedCloseDate?: string
   notes?: string
   lostReason?: string
+  customFields?: Record<string, unknown>
 }
 
 export interface MoveDealStageInput {
@@ -74,6 +79,39 @@ export const dealsApi = baseApi.injectEndpoints({
               { type: 'Deal', id: 'LIST' },
             ]
           : [{ type: 'Deal', id: 'LIST' }],
+    }),
+
+    /**
+     * Every open deal in a pipeline. The board has no pager, so a single page
+     * would silently hide deals; this follows the pages until it has them all.
+     */
+    getBoardDeals: builder.query<IDeal[], string>({
+      async queryFn(pipelineId, _api, _extraOptions, baseQuery) {
+        // Keyed by id: a deal created mid-fetch shifts rows onto the next page.
+        const deals = new Map<string, IDeal>()
+
+        for (let page = 1; ; page++) {
+          const params = new URLSearchParams({
+            pipelineId,
+            status: 'open',
+            page: String(page),
+            limit: String(BOARD_PAGE_SIZE),
+          })
+          const result = await baseQuery(`/deals?${params.toString()}`)
+          if (result.error) return { error: result.error }
+
+          const { items, total } = result.data as DealsListResponse
+          for (const deal of items) deals.set(deal.id, deal)
+
+          if (items.length === 0 || page * BOARD_PAGE_SIZE >= total) break
+        }
+
+        return { data: Array.from(deals.values()) }
+      },
+      providesTags: (result) => [
+        ...(result ?? []).map(({ id }) => ({ type: 'Deal' as const, id })),
+        { type: 'Deal' as const, id: 'LIST' },
+      ],
     }),
 
     getDeal: builder.query<IDeal, string>({
@@ -121,27 +159,33 @@ export const dealsApi = baseApi.injectEndpoints({
         { type: 'Deal', id },
       ],
       async onQueryStarted({ id, data }, { dispatch, queryFulfilled, getState }) {
-        // Find all getDeals cache entries and patch them optimistically
+        // Find every cached list holding this deal and patch it optimistically
         const state = getState()
         const patches: Array<{ undo: () => void }> = []
 
-        // Iterate over all getDeals cache entries
+        const applyMove = (deals: IDeal[]) => {
+          const deal = deals.find((d) => d.id === id)
+          if (!deal) return
+          deal.stage = data.stage
+          if (data.probability !== undefined) deal.probability = data.probability
+        }
+
         for (const { endpointName, originalArgs } of dealsApi.util.selectInvalidatedBy(state, [
           { type: 'Deal', id: 'LIST' },
         ])) {
-          if (endpointName !== 'getDeals') continue
-          const patch = dispatch(
-            dealsApi.util.updateQueryData('getDeals', originalArgs as GetDealsParams | void, (draft) => {
-              const deal = draft.items.find((d) => d.id === id)
-              if (deal) {
-                deal.stage = data.stage
-                if (data.probability !== undefined) {
-                  deal.probability = data.probability
-                }
-              }
-            })
-          )
-          patches.push(patch)
+          if (endpointName === 'getDeals') {
+            patches.push(
+              dispatch(
+                dealsApi.util.updateQueryData('getDeals', originalArgs as GetDealsParams | void, (draft) =>
+                  applyMove(draft.items)
+                )
+              )
+            )
+          } else if (endpointName === 'getBoardDeals') {
+            patches.push(
+              dispatch(dealsApi.util.updateQueryData('getBoardDeals', originalArgs as string, applyMove))
+            )
+          }
         }
 
         try {
@@ -165,6 +209,7 @@ export const dealsApi = baseApi.injectEndpoints({
 
 export const {
   useGetDealsQuery,
+  useGetBoardDealsQuery,
   useGetDealQuery,
   useCreateDealMutation,
   useUpdateDealMutation,

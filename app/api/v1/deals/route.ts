@@ -3,6 +3,7 @@ import { requireApiKey, apiKeyHasPermission } from '@/lib/apiKeyAuth'
 import { connectDB } from '@/lib/db'
 import { CreateDealSchema } from '@/lib/validators/dealSchema'
 import { serializeDeal, parsePagination } from '@/lib/v1/handlers'
+import { resolveCustomFields } from '@/lib/customFields'
 import Deal from '@/models/Deal'
 import { fireWebhooks } from '@/lib/webhooks'
 
@@ -69,14 +70,25 @@ export async function POST(req: NextRequest) {
         ? bodyRecord.ownerId
         : auth.organizationId
 
+    const { customFields, ...dealData } = parsed.data
+    const customFieldResult = await resolveCustomFields(
+      auth.organizationId,
+      'deals',
+      customFields
+    )
+    if (!customFieldResult.ok) {
+      return NextResponse.json({ error: customFieldResult.error }, { status: 400 })
+    }
+
     const deal = await Deal.create({
-      ...parsed.data,
+      ...dealData,
+      customFields: customFieldResult.values,
       organizationId: auth.organizationId,
       ownerId,
       stageEnteredAt: new Date(),
     })
 
-    const obj = deal.toObject() as Record<string, unknown>
+    const obj = deal.toObject({ flattenMaps: true }) as Record<string, unknown>
     const serialized = serializeDeal(obj)
 
     fireWebhooks(auth.organizationId, 'deal.created', serialized).catch(() => {})

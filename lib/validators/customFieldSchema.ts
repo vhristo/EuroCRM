@@ -13,6 +13,8 @@ const CUSTOM_FIELD_TYPES = [
   'phone',
 ] as const
 
+const MAX_TEXT_LENGTH = 5000
+
 const ENTITY_TYPES = ['contacts', 'deals', 'leads'] as const
 
 // ─── Base object (no refine) so we can derive partial from it ────────────────
@@ -121,14 +123,13 @@ export function validateCustomFieldValues(
 
     switch (field.type) {
       case 'number': {
-        if (typeof value !== 'number' && isNaN(Number(value))) {
+        if (!['number', 'string'].includes(typeof value) || isNaN(Number(value))) {
           errors[field.name] = `${field.label} must be a valid number`
         }
         break
       }
       case 'date': {
-        const d = new Date(value as string)
-        if (isNaN(d.getTime())) {
+        if (typeof value !== 'string' || isNaN(new Date(value).getTime())) {
           errors[field.name] = `${field.label} must be a valid date`
         }
         break
@@ -169,6 +170,15 @@ export function validateCustomFieldValues(
       case 'checkbox': {
         if (typeof value !== 'boolean') {
           errors[field.name] = `${field.label} must be a boolean`
+        }
+        break
+      }
+      case 'text':
+      case 'phone': {
+        if (typeof value !== 'string') {
+          errors[field.name] = `${field.label} must be text`
+        } else if (value.length > MAX_TEXT_LENGTH) {
+          errors[field.name] = `${field.label} must be ${MAX_TEXT_LENGTH} characters or fewer`
         }
         break
       }

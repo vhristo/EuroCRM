@@ -3,6 +3,7 @@ import { requireApiKey, apiKeyHasPermission } from '@/lib/apiKeyAuth'
 import { connectDB } from '@/lib/db'
 import { CreateContactSchema } from '@/lib/validators/contactSchema'
 import { serializeContact, parsePagination } from '@/lib/v1/handlers'
+import { resolveCustomFields } from '@/lib/customFields'
 import Contact from '@/models/Contact'
 import { fireWebhooks } from '@/lib/webhooks'
 
@@ -71,13 +72,24 @@ export async function POST(req: NextRequest) {
       ? bodyWithOwner.ownerId
       : auth.organizationId
 
+    const { customFields, ...contactData } = parsed.data
+    const customFieldResult = await resolveCustomFields(
+      auth.organizationId,
+      'contacts',
+      customFields
+    )
+    if (!customFieldResult.ok) {
+      return NextResponse.json({ error: customFieldResult.error }, { status: 400 })
+    }
+
     const contact = await Contact.create({
-      ...parsed.data,
+      ...contactData,
+      customFields: customFieldResult.values,
       organizationId: auth.organizationId,
       ownerId,
     })
 
-    const obj = contact.toObject() as Record<string, unknown>
+    const obj = contact.toObject({ flattenMaps: true }) as Record<string, unknown>
     const serialized = serializeContact(obj)
 
     // Fire webhooks — non-blocking

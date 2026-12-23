@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
 import { connectDB } from '@/lib/db'
 import { CreateContactSchema } from '@/lib/validators/contactSchema'
+import { resolveCustomFields } from '@/lib/customFields'
 import Contact from '@/models/Contact'
 import { PAGINATION } from '@/utils/constants'
 import { evaluateWorkflows } from '@/lib/workflows/engine'
@@ -81,13 +82,24 @@ export async function POST(req: NextRequest) {
   try {
     await connectDB()
 
+    const { customFields, ...contactData } = parsed.data
+    const customFieldResult = await resolveCustomFields(
+      auth.organizationId,
+      'contacts',
+      customFields
+    )
+    if (!customFieldResult.ok) {
+      return NextResponse.json({ error: customFieldResult.error }, { status: 400 })
+    }
+
     const contact = await Contact.create({
-      ...parsed.data,
+      ...contactData,
+      customFields: customFieldResult.values,
       organizationId: auth.organizationId,
       ownerId: auth.userId,
     })
 
-    const obj = contact.toObject() as Record<string, unknown>
+    const obj = contact.toObject({ flattenMaps: true }) as Record<string, unknown>
 
     const serializedContact: Record<string, unknown> = {
       ...obj,

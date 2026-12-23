@@ -3,6 +3,7 @@ import { requireApiKey, apiKeyHasPermission } from '@/lib/apiKeyAuth'
 import { connectDB } from '@/lib/db'
 import { UpdateDealSchema } from '@/lib/validators/dealSchema'
 import { serializeDeal } from '@/lib/v1/handlers'
+import { resolveCustomFields, customFieldSetPaths } from '@/lib/customFields'
 import Deal from '@/models/Deal'
 import { fireWebhooks } from '@/lib/webhooks'
 
@@ -54,8 +55,21 @@ export async function PUT(req: NextRequest, context: RouteContext) {
   try {
     await connectDB()
 
+    const { customFields, ...dealData } = parsed.data
+    const customFieldResult = await resolveCustomFields(
+      auth.organizationId,
+      'deals',
+      customFields
+    )
+    if (!customFieldResult.ok) {
+      return NextResponse.json({ error: customFieldResult.error }, { status: 400 })
+    }
+
     // Handle won/lost status transitions
-    const updateData: Record<string, unknown> = { ...parsed.data }
+    const updateData: Record<string, unknown> = {
+      ...dealData,
+      ...customFieldSetPaths(customFieldResult.values),
+    }
     if (parsed.data.status === 'won') updateData.wonAt = new Date()
     if (parsed.data.status === 'lost') updateData.lostAt = new Date()
 

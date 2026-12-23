@@ -5,7 +5,7 @@ import Campaign from '@/models/Campaign'
 import EmailConfig from '@/models/EmailConfig'
 import User from '@/models/User'
 import { sendEmail } from '@/lib/email'
-import { replaceMergeTags } from '@/lib/campaignProcessor'
+import { replaceHtmlMergeTags, replaceTextMergeTags } from '@/lib/campaignProcessor'
 import { nanoid } from 'nanoid'
 
 type RouteContext = { params: Promise<{ id: string }> }
@@ -47,9 +47,9 @@ export async function POST(req: NextRequest, context: RouteContext) {
       company: undefined,
     }
 
-    const personalizedHtml = replaceMergeTags(campaign.htmlBody, mergeContact)
+    const personalizedHtml = replaceHtmlMergeTags(campaign.htmlBody, mergeContact)
     const personalizedText = campaign.textBody
-      ? replaceMergeTags(campaign.textBody, mergeContact)
+      ? replaceTextMergeTags(campaign.textBody, mergeContact)
       : undefined
 
     await sendEmail(emailConfig, {

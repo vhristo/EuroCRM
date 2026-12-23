@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isUpdatableOnAnyEntity } from '@/lib/workflows/updatableFields'
 
 const WorkflowConditionOperatorEnum = z.enum([
   'equals',
@@ -37,10 +38,26 @@ const WorkflowConditionSchema = z.object({
   value: z.union([z.string(), z.number(), z.boolean()]).optional(),
 })
 
-const WorkflowActionSchema = z.object({
-  type: WorkflowActionTypeEnum,
-  config: z.record(z.unknown()),
-})
+const WorkflowActionSchema = z
+  .object({
+    type: WorkflowActionTypeEnum,
+    config: z.record(z.unknown()),
+  })
+  .superRefine((action, ctx) => {
+    // Early feedback only — executeUpdateField enforces the per-entity list,
+    // which also covers workflows saved before this check existed.
+    if (action.type !== 'update_field') return
+    const field = action.config.field
+    if (typeof field !== 'string' || !isUpdatableOnAnyEntity(field)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['config', 'field'],
+        message: field
+          ? `Field "${String(field)}" cannot be updated by a workflow`
+          : 'Field name is required',
+      })
+    }
+  })
 
 export const CreateWorkflowSchema = z.object({
   name: z.string().min(1, 'Name is required').max(100),
