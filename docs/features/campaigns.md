@@ -62,6 +62,7 @@ Filters are ANDed together: a contact must match all specified criteria to be in
 | `opened` | Recipients who opened the email or clicked a link in it |
 | `clicked` | Recipients who clicked at least one link |
 | `failed` | Emails that failed to send |
+| `unsubscribed` | Recipients who unsubscribed through a link in this campaign |
 
 ---
 
@@ -75,6 +76,7 @@ Merge tags personalize campaign emails with contact-specific data. Supported tag
 | `{{lastName}}` | Contact's last name |
 | `{{email}}` | Contact's email address |
 | `{{company}}` | Contact's company name |
+| `{{unsubscribeUrl}}` | The recipient's personal [unsubscribe](#unsubscribing) address (bodies only) |
 
 Tags that don't match a contact value are replaced with an empty string.
 
@@ -105,7 +107,7 @@ When a campaign is sent (`POST /api/campaigns/:id/send`):
 
 `POST /api/campaigns/:id/send` builds the recipient list, sets the campaign to `sending` and returns `{ success, totalRecipients }` right away. A background worker does the sending.
 
-Contacts without an email address and contacts whose data was erased are left out, and contacts sharing an address get one email.
+Contacts without an email address, unsubscribed addresses and contacts whose data was erased are left out, and contacts sharing an address get one email.
 
 ### The worker
 
@@ -132,6 +134,28 @@ When no recipients are left, the campaign becomes `sent`.
 ### Opens and clicks
 
 Campaign emails use the same tracking endpoints as [individual emails](./email.md#open-tracking). Each recipient counts once for `opened` and once for `clicked`, however often they do either. A click also counts as an open, because many email clients block the tracking pixel.
+
+---
+
+## Unsubscribing
+
+Every campaign email contains an unsubscribe link. To choose where it goes, use the `{{unsubscribeUrl}}` merge tag:
+
+```html
+<a href="{{unsubscribeUrl}}">Unsubscribe</a>
+```
+
+A body without the tag gets a short footer with the link. The emails also carry the `List-Unsubscribe` headers (RFC 8058) that mail apps such as Gmail use to show their own unsubscribe button. That button needs `NEXT_PUBLIC_APP_URL` to be a public `https://` address.
+
+- The link opens a page with a confirmation button. Opening it changes nothing, because mail scanners follow links on their own.
+- It applies to the email address across the whole organization: all future campaigns, and any still being sent. Other organizations are not affected.
+- It outlasts the contact. Deleting, re-creating or [erasing](../gdpr.md) a contact does not resubscribe the address. Only a hash of the address is stored (`EmailSuppression`).
+- It does not block [individual emails](./email.md).
+- Links keep working after the campaign is deleted. They are signed with `ENCRYPTION_KEY`, so changing that key breaks the links in emails already sent.
+
+Someone who asks to be removed in another way can be unsubscribed on their contact page, which is also where a person can be resubscribed at their request.
+
+Links in previews and test emails only show a notice.
 
 ---
 
@@ -221,6 +245,7 @@ Returns a paginated list of matching contacts based on the current `recipientFil
 | POST | `/api/campaigns/:id/send` | Start or resume sending |
 | POST | `/api/campaigns/:id/pause` | Pause sending |
 | POST | `/api/campaigns/:id/test` | Send a test email |
+| GET, POST | `/api/public/unsubscribe/:token` | Public confirmation page; POST unsubscribes |
 | GET | `/api/campaigns/:id/preview` | Preview with merge tags |
 | GET | `/api/campaigns/:id/recipients` | Preview recipient list |
 

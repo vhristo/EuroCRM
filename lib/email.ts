@@ -9,6 +9,8 @@ export interface SendEmailOptions {
   htmlBody: string
   textBody?: string
   trackingId: string
+  /** Adds the headers behind the unsubscribe button of Gmail, Apple Mail etc. */
+  unsubscribeUrl?: string
 }
 
 /** The content of the message each reusable transporter is sending; they send one at a time. */
@@ -84,6 +86,12 @@ export async function sendEmail(
       subject: options.subject,
       html,
       text: options.textBody,
+      headers: options.unsubscribeUrl
+        ? {
+            'List-Unsubscribe': `<${options.unsubscribeUrl}>`,
+            'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+          }
+        : undefined,
     })
   } catch (error: unknown) {
     if (error instanceof Error && isReusable) {
@@ -132,6 +140,8 @@ export function rewriteLinks(html: string, trackingId: string): string {
   return html.replace(/<a\s+([^>]*?)href=["']([^"']+)["']/gi, (match, attrs: string, url: string) => {
     // Only web links can be redirected to; leaves mailto:, tel:, #anchors etc.
     if (!/^https?:\/\//i.test(url) || url.includes('/api/email/track/')) return match
+    // Unsubscribing is not interest in the campaign, and must not depend on the tracker
+    if (url.startsWith(`${appUrl}/api/public/unsubscribe/`)) return match
 
     const trackUrl = `${appUrl}/api/email/track/click?tid=${encodeURIComponent(trackingId)}&amp;url=${encodeURIComponent(decodeAmpersands(url))}`
     return `<a ${attrs}href="${trackUrl}"`

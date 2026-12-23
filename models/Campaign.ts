@@ -55,6 +55,7 @@ const statsSchema = new Schema<ICampaignStats>(
     opened: { type: Number, default: 0 },
     clicked: { type: Number, default: 0 },
     failed: { type: Number, default: 0 },
+    unsubscribed: { type: Number, default: 0 },
   },
   { _id: false }
 )
@@ -118,6 +119,7 @@ const campaignSchema = new Schema<ICampaignDocument>(
         opened: 0,
         clicked: 0,
         failed: 0,
+        unsubscribed: 0,
       }),
     },
     lastError: { type: String },

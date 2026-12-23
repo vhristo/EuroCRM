@@ -98,6 +98,7 @@ The contact detail page (`/contacts/:id`) shows:
 
 - All core fields
 - Custom field values
+- Whether the contact receives [campaigns](./campaigns.md#unsubscribing), with a button to change it
 - Linked deals
 - Activity timeline (all activities linked to this contact)
 - Email history (all emails sent to this contact)
@@ -113,6 +114,7 @@ The contact detail page (`/contacts/:id`) shows:
 | GET | `/api/contacts/:id` | Get a single contact |
 | PUT | `/api/contacts/:id` | Update a contact |
 | DELETE | `/api/contacts/:id` | Delete a contact |
+| PUT | `/api/contacts/:id/subscription` | Unsubscribe from or resubscribe to campaigns: `{ "subscribed": boolean }` |
 
 For external integrations, see the [REST API v1 reference](../api/rest-api.md).
 

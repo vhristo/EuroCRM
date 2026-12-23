@@ -18,6 +18,7 @@ import EmailIcon from '@mui/icons-material/Email'
 import DoneAllIcon from '@mui/icons-material/DoneAll'
 import OpenInNewIcon from '@mui/icons-material/OpenInNew'
 import TouchAppIcon from '@mui/icons-material/TouchApp'
+import UnsubscribeIcon from '@mui/icons-material/Unsubscribe'
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline'
 import type { ICampaignStats } from '@/types/campaign'
 
@@ -64,7 +65,7 @@ const PIE_COLORS = {
 }
 
 export function CampaignStats({ stats }: CampaignStatsProps) {
-  const { totalRecipients, sent, opened, clicked, failed } = stats
+  const { totalRecipients, sent, opened, clicked, failed, unsubscribed = 0 } = stats
   const pending = Math.max(0, totalRecipients - sent - failed)
 
   const barData = [
@@ -88,7 +89,7 @@ export function CampaignStats({ stats }: CampaignStatsProps) {
     <Box>
       {/* Summary cards */}
       <Grid container spacing={2} mb={4}>
-        <Grid item xs={6} sm={4} md={2.4}>
+        <Grid item xs={6} sm={4} md={2}>
           <Card variant="outlined">
             <CardContent>
               <Box display="flex" alignItems="center" gap={1} mb={1}>
@@ -103,7 +104,7 @@ export function CampaignStats({ stats }: CampaignStatsProps) {
             </CardContent>
           </Card>
         </Grid>
-        <Grid item xs={6} sm={4} md={2.4}>
+        <Grid item xs={6} sm={4} md={2}>
           <StatCard
             label="Sent"
             value={sent}
@@ -112,7 +113,7 @@ export function CampaignStats({ stats }: CampaignStatsProps) {
             color={PIE_COLORS.sent}
           />
         </Grid>
-        <Grid item xs={6} sm={4} md={2.4}>
+        <Grid item xs={6} sm={4} md={2}>
           <StatCard
             label="Opened"
             value={opened}
@@ -121,7 +122,7 @@ export function CampaignStats({ stats }: CampaignStatsProps) {
             color={PIE_COLORS.opened}
           />
         </Grid>
-        <Grid item xs={6} sm={4} md={2.4}>
+        <Grid item xs={6} sm={4} md={2}>
           <StatCard
             label="Clicked"
             value={clicked}
@@ -130,7 +131,16 @@ export function CampaignStats({ stats }: CampaignStatsProps) {
             color={PIE_COLORS.clicked}
           />
         </Grid>
-        <Grid item xs={6} sm={4} md={2.4}>
+        <Grid item xs={6} sm={4} md={2}>
+          <StatCard
+            label="Unsubscribed"
+            value={unsubscribed}
+            total={totalRecipients}
+            icon={<UnsubscribeIcon fontSize="small" />}
+            color="#d97706"
+          />
+        </Grid>
+        <Grid item xs={6} sm={4} md={2}>
           <StatCard
             label="Failed"
             value={failed}

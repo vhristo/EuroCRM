@@ -10,13 +10,14 @@ export interface ICampaignRecipient {
   sentAt?: string
   openedAt?: string
   clickedAt?: string
+  unsubscribedAt?: string
   errorMessage?: string
 }
 
 export interface ICampaignRecipientDocument
   extends Omit<
       ICampaignRecipient,
-      'id' | 'campaignId' | 'organizationId' | 'contactId' | 'sentAt' | 'openedAt' | 'clickedAt'
+      'id' | 'campaignId' | 'organizationId' | 'contactId' | 'sentAt' | 'openedAt' | 'clickedAt' | 'unsubscribedAt'
     >,
     Document {
   campaignId: Types.ObjectId
@@ -25,6 +26,7 @@ export interface ICampaignRecipientDocument
   sentAt?: Date
   openedAt?: Date
   clickedAt?: Date
+  unsubscribedAt?: Date
   attempts: number
   nextAttemptAt?: Date | null
 }
@@ -60,6 +62,7 @@ const campaignRecipientSchema = new Schema<ICampaignRecipientDocument>(
     sentAt: { type: Date },
     openedAt: { type: Date },
     clickedAt: { type: Date },
+    unsubscribedAt: { type: Date },
     errorMessage: { type: String },
     attempts: { type: Number, default: 0 },
     nextAttemptAt: { type: Date },

@@ -5,7 +5,9 @@ import Campaign from '@/models/Campaign'
 import EmailConfig from '@/models/EmailConfig'
 import User from '@/models/User'
 import { sendEmail } from '@/lib/email'
-import { replaceHtmlMergeTags, replaceTextMergeTags } from '@/lib/campaignProcessor'
+import Organization from '@/models/Organization'
+import { renderCampaign } from '@/lib/campaignProcessor'
+import { TEST_UNSUBSCRIBE_TOKEN, unsubscribeUrl } from '@/lib/campaigns/unsubscribeLink'
 import { nanoid } from 'nanoid'
 
 type RouteContext = { params: Promise<{ id: string }> }
@@ -19,10 +21,13 @@ export async function POST(req: NextRequest, context: RouteContext) {
   try {
     await connectDB()
 
-    const [campaign, emailConfig, currentUser] = await Promise.all([
+    const [campaign, emailConfig, currentUser, organization] = await Promise.all([
       Campaign.findOne({ _id: id, organizationId: auth.organizationId }),
       EmailConfig.findOne({ organizationId: auth.organizationId }),
       User.findOne({ _id: auth.userId }).lean<Record<string, unknown>>(),
+      Organization.findOne({ _id: auth.organizationId })
+        .select('name')
+        .lean<{ name: string } | null>(),
     ])
 
     if (!campaign) {
@@ -47,16 +52,15 @@ export async function POST(req: NextRequest, context: RouteContext) {
       company: undefined,
     }
 
-    const personalizedHtml = replaceHtmlMergeTags(campaign.htmlBody, mergeContact)
-    const personalizedText = campaign.textBody
-      ? replaceTextMergeTags(campaign.textBody, mergeContact)
-      : undefined
+    const content = renderCampaign(campaign, mergeContact, {
+      organizationName: organization?.name ?? emailConfig.fromName,
+      unsubscribeUrl: unsubscribeUrl(TEST_UNSUBSCRIBE_TOKEN),
+    })
 
     await sendEmail(emailConfig, {
       to: currentUser.email as string,
-      subject: `[TEST] ${replaceTextMergeTags(campaign.subject, mergeContact)}`,
-      htmlBody: personalizedHtml,
-      textBody: personalizedText,
+      ...content,
+      subject: `[TEST] ${content.subject}`,
       trackingId: `test-${nanoid(10)}`,
     })
 

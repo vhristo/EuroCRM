@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
+import { getUnsubscribedAt, hashEmail } from '@/lib/campaigns/suppression'
 import { connectDB } from '@/lib/db'
 import { UpdateContactSchema } from '@/lib/validators/contactSchema'
 import { resolveCustomFields, customFieldSetPaths } from '@/lib/customFields'
@@ -25,10 +26,16 @@ export async function GET(req: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Contact not found' }, { status: 404 })
     }
 
+    const unsubscribedAt =
+      typeof contact.email === 'string' && contact.email
+        ? await getUnsubscribedAt(auth.organizationId, hashEmail(contact.email))
+        : null
+
     return NextResponse.json({
       ...contact,
       id: String(contact._id),
       _id: undefined,
+      unsubscribedAt: unsubscribedAt ?? undefined,
     })
   } catch (error: unknown) {
     console.error('[GET /api/contacts/[id]]', error)

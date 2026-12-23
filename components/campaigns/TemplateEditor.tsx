@@ -23,6 +23,7 @@ const MERGE_TAGS = [
   { label: 'Last Name', tag: '{{lastName}}' },
   { label: 'Email', tag: '{{email}}' },
   { label: 'Company', tag: '{{company}}' },
+  { label: 'Unsubscribe link', tag: '<a href="{{unsubscribeUrl}}">Unsubscribe</a>' },
 ]
 
 export function TemplateEditor({ control, errors }: TemplateEditorProps) {
@@ -107,7 +108,7 @@ export function TemplateEditor({ control, errors }: TemplateEditorProps) {
                 error={Boolean(errors.htmlBody)}
                 helperText={
                   errors.htmlBody?.message ??
-                  'Supports HTML. Use merge tags like {{firstName}} to personalise.'
+                  'Supports HTML. Use merge tags like {{firstName}} to personalise. An unsubscribe link is added at the end unless you insert one.'
                 }
                 inputProps={{ style: { fontFamily: 'monospace', fontSize: '0.8rem' } }}
               />

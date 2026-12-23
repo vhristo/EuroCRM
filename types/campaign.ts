@@ -10,6 +10,8 @@ export interface ICampaignStats {
   opened: number
   clicked: number
   failed: number
+  /** Missing on campaigns sent before unsubscribe links existed. */
+  unsubscribed?: number
 }
 
 export interface ICampaign {
@@ -40,5 +42,6 @@ export interface ICampaignRecipient {
   sentAt?: string
   openedAt?: string
   clickedAt?: string
+  unsubscribedAt?: string
   errorMessage?: string
 }
