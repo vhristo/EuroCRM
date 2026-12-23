@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useForm, Controller } from 'react-hook-form'
+import type { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   Autocomplete,
@@ -62,7 +63,7 @@ export function ContactForm({ contact, onSuccess, onCancel }: ContactFormProps) 
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<CreateContactInput>({
+  } = useForm<z.input<typeof CreateContactSchema>, unknown, CreateContactInput>({
     resolver: zodResolver(CreateContactSchema),
     defaultValues: {
       firstName: '',

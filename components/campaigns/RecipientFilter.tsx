@@ -8,11 +8,11 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import type { CreateCampaignInput } from '@/lib/validators/campaignSchema'
+import type { CampaignFormValues, CreateCampaignInput } from '@/lib/validators/campaignSchema'
 
 interface RecipientFilterProps {
-  control: Control<CreateCampaignInput>
-  errors: FieldErrors<CreateCampaignInput>
+  control: Control<CampaignFormValues, unknown, CreateCampaignInput>
+  errors: FieldErrors<CampaignFormValues>
 }
 
 const SUGGESTED_TAGS = [

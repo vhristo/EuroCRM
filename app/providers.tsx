@@ -1,9 +1,9 @@
 'use client'
 
-import { useRef } from 'react'
+import { useState } from 'react'
 import { Provider } from 'react-redux'
 import { ThemeProvider, createTheme, CssBaseline } from '@mui/material'
-import { makeStore, AppStore } from '@/store'
+import { makeStore } from '@/store'
 
 const theme = createTheme({
   palette: {
@@ -30,13 +30,11 @@ const theme = createTheme({
 })
 
 export default function Providers({ children }: { children: React.ReactNode }) {
-  const storeRef = useRef<AppStore>(undefined)
-  if (!storeRef.current) {
-    storeRef.current = makeStore()
-  }
+  // Lazy initializer: one store per mount, created on first render.
+  const [store] = useState(makeStore)
 
   return (
-    <Provider store={storeRef.current}>
+    <Provider store={store}>
       <ThemeProvider theme={theme}>
         <CssBaseline />
         {children}

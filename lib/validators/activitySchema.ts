@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { toUpdateSchema } from './updateSchema'
 
 export const CreateActivitySchema = z.object({
   type: z.enum(['call', 'email', 'meeting', 'task', 'note']),
@@ -9,7 +10,7 @@ export const CreateActivitySchema = z.object({
   dealId: z.string().optional().or(z.literal('')),
 })
 
-export const UpdateActivitySchema = CreateActivitySchema.partial()
+export const UpdateActivitySchema = toUpdateSchema(CreateActivitySchema)
 
 export type CreateActivityInput = z.infer<typeof CreateActivitySchema>
 export type UpdateActivityInput = z.infer<typeof UpdateActivitySchema>

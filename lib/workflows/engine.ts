@@ -132,11 +132,9 @@ function evaluateCondition(
       return fieldValue === null || fieldValue === undefined || fieldValue === ''
 
     case 'equals':
-      // eslint-disable-next-line eqeqeq
       return fieldValue == conditionValue
 
     case 'not_equals':
-      // eslint-disable-next-line eqeqeq
       return fieldValue != conditionValue
 
     case 'contains':

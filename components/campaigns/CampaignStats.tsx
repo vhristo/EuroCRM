@@ -159,7 +159,7 @@ export function CampaignStats({ stats }: CampaignStatsProps) {
               <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
               <XAxis dataKey="name" fontSize={12} tick={{ fill: '#6b7280' }} />
               <YAxis fontSize={12} tick={{ fill: '#6b7280' }} allowDecimals={false} />
-              <Tooltip formatter={(val: number) => val.toLocaleString()} />
+              <Tooltip formatter={(val) => Number(val ?? 0).toLocaleString()} />
               <Bar dataKey="value" radius={[4, 4, 0, 0]} name="Count">
                 {barData.map((entry, index) => (
                   <Cell key={index} fill={entry.fill} />
@@ -190,7 +190,7 @@ export function CampaignStats({ stats }: CampaignStatsProps) {
                     <Cell key={index} fill={pieColors[index % pieColors.length]} />
                   ))}
                 </Pie>
-                <Tooltip formatter={(val: number) => val.toLocaleString()} />
+                <Tooltip formatter={(val) => Number(val ?? 0).toLocaleString()} />
                 <Legend />
               </PieChart>
             </ResponsiveContainer>

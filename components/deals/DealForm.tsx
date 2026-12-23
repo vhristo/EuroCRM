@@ -31,7 +31,7 @@ import { CURRENCIES } from '@/utils/constants'
 const DealFormSchema = z.object({
   title: z.string().min(1, 'Title is required').trim(),
   valueEuros: z
-    .number({ invalid_type_error: 'Enter a valid number' })
+    .number({ error: 'Enter a valid number' })
     .min(0, 'Value must be 0 or greater'),
   currency: z.string().length(3),
   stage: z.string().min(1, 'Stage is required'),

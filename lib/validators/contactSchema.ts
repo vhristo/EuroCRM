@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { toUpdateSchema } from './updateSchema'
 
 export const CreateContactSchema = z.object({
   firstName: z.string().min(1).max(100).trim(),
@@ -14,10 +15,10 @@ export const CreateContactSchema = z.object({
   tags: z.array(z.string().max(50)).max(20).default([]),
   notes: z.string().max(5000).optional().or(z.literal('')),
   // Checked against the organization's definitions in lib/customFields.ts
-  customFields: z.record(z.unknown()).optional(),
+  customFields: z.record(z.string(), z.unknown()).optional(),
 })
 
-export const UpdateContactSchema = CreateContactSchema.partial()
+export const UpdateContactSchema = toUpdateSchema(CreateContactSchema)
 
 export type CreateContactInput = z.infer<typeof CreateContactSchema>
 export type UpdateContactInput = z.infer<typeof UpdateContactSchema>

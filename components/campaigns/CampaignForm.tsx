@@ -13,7 +13,11 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import { CreateCampaignSchema, type CreateCampaignInput } from '@/lib/validators/campaignSchema'
+import {
+  CreateCampaignSchema,
+  type CampaignFormValues,
+  type CreateCampaignInput,
+} from '@/lib/validators/campaignSchema'
 import {
   useCreateCampaignMutation,
   useUpdateCampaignMutation,
@@ -43,7 +47,7 @@ export function CampaignForm({ campaign, onSuccess, onCancel }: CampaignFormProp
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<CreateCampaignInput>({
+  } = useForm<CampaignFormValues, unknown, CreateCampaignInput>({
     resolver: zodResolver(CreateCampaignSchema),
     defaultValues: {
       name: '',

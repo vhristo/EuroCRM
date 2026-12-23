@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { toUpdateSchema } from './updateSchema'
 
 export const RecipientFilterSchema = z.object({
   tags: z.array(z.string().max(50)).max(20).optional(),
@@ -15,8 +16,10 @@ export const CreateCampaignSchema = z.object({
   scheduledAt: z.string().datetime().optional(),
 })
 
-export const UpdateCampaignSchema = CreateCampaignSchema.partial()
+export const UpdateCampaignSchema = toUpdateSchema(CreateCampaignSchema)
 
+/** Form state: fields with a default may still be missing. */
+export type CampaignFormValues = z.input<typeof CreateCampaignSchema>
 export type CreateCampaignInput = z.infer<typeof CreateCampaignSchema>
 export type UpdateCampaignInput = z.infer<typeof UpdateCampaignSchema>
 export type RecipientFilterInput = z.infer<typeof RecipientFilterSchema>

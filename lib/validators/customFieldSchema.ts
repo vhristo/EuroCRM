@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { toUpdateSchema } from './updateSchema'
 import type { ICustomFieldDefinition } from '@/types/customField'
 
 const CUSTOM_FIELD_TYPES = [
@@ -32,8 +33,8 @@ const CreateCustomFieldBase = z.object({
     .string()
     .min(1, 'Label is required')
     .max(128, 'Label must be 128 characters or fewer'),
-  type: z.enum(CUSTOM_FIELD_TYPES, { required_error: 'Type is required' }),
-  entityType: z.enum(ENTITY_TYPES, { required_error: 'Entity type is required' }),
+  type: z.enum(CUSTOM_FIELD_TYPES, { error: 'Type is required' }),
+  entityType: z.enum(ENTITY_TYPES, { error: 'Entity type is required' }),
   required: z.boolean().default(false),
   options: z
     .array(z.string().min(1).max(256))
@@ -60,9 +61,9 @@ export type CreateCustomFieldInput = z.infer<typeof CreateCustomFieldSchema>
 // ─── Update schema — partial of the mutable fields only ──────────────────────
 // name and entityType are immutable after creation, so they are excluded.
 
-const UpdateCustomFieldBase = CreateCustomFieldBase
-  .omit({ name: true, entityType: true })
-  .partial()
+const UpdateCustomFieldBase = toUpdateSchema(
+  CreateCustomFieldBase.omit({ name: true, entityType: true })
+)
 
 export const UpdateCustomFieldSchema = UpdateCustomFieldBase.refine(
   (data) => {

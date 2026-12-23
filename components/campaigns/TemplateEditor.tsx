@@ -11,11 +11,11 @@ import {
   Typography,
 } from '@mui/material'
 import CodeIcon from '@mui/icons-material/Code'
-import type { CreateCampaignInput } from '@/lib/validators/campaignSchema'
+import type { CampaignFormValues, CreateCampaignInput } from '@/lib/validators/campaignSchema'
 
 interface TemplateEditorProps {
-  control: Control<CreateCampaignInput>
-  errors: FieldErrors<CreateCampaignInput>
+  control: Control<CampaignFormValues, unknown, CreateCampaignInput>
+  errors: FieldErrors<CampaignFormValues>
 }
 
 const MERGE_TAGS = [

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { toUpdateSchema } from './updateSchema'
 import { isUpdatableOnAnyEntity } from '@/lib/workflows/updatableFields'
 
 const WorkflowConditionOperatorEnum = z.enum([
@@ -41,7 +42,7 @@ const WorkflowConditionSchema = z.object({
 const WorkflowActionSchema = z
   .object({
     type: WorkflowActionTypeEnum,
-    config: z.record(z.unknown()),
+    config: z.record(z.string(), z.unknown()),
   })
   .superRefine((action, ctx) => {
     // Early feedback only — executeUpdateField enforces the per-entity list,
@@ -50,7 +51,7 @@ const WorkflowActionSchema = z
     const field = action.config.field
     if (typeof field !== 'string' || !isUpdatableOnAnyEntity(field)) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['config', 'field'],
         message: field
           ? `Field "${String(field)}" cannot be updated by a workflow`
@@ -70,7 +71,7 @@ export const CreateWorkflowSchema = z.object({
   active: z.boolean().default(true),
 })
 
-export const UpdateWorkflowSchema = CreateWorkflowSchema.partial()
+export const UpdateWorkflowSchema = toUpdateSchema(CreateWorkflowSchema)
 
 export type CreateWorkflowInput = z.infer<typeof CreateWorkflowSchema>
 export type UpdateWorkflowInput = z.infer<typeof UpdateWorkflowSchema>

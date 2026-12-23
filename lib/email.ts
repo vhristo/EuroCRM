@@ -1,4 +1,4 @@
-import nodemailer, { Transporter } from 'nodemailer'
+import nodemailer, { type SentMessageInfo, type Transporter } from 'nodemailer'
 import { decrypt } from '@/lib/encryption'
 import type { IEmailConfigDocument } from '@/models/EmailConfig'
 
@@ -35,10 +35,12 @@ export function createTransporter(config: IEmailConfigDocument): Transporter {
 export async function sendEmail(
   config: IEmailConfigDocument,
   options: SendEmailOptions
-): Promise<nodemailer.SentMessageInfo> {
+): Promise<SentMessageInfo> {
   const transporter = createTransporter(config)
 
-  const from = `${config.fromName} <${config.fromEmail}>`
+  // An object, not `Name <address>`: nodemailer refuses a string whose name
+  // contains characters such as commas.
+  const from = { name: config.fromName, address: config.fromEmail }
   const html = injectTrackingPixel(rewriteLinks(options.htmlBody, options.trackingId), options.trackingId)
 
   const info = await transporter.sendMail({

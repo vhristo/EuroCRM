@@ -5,7 +5,7 @@ import { exportContactData } from '@/lib/gdpr/exporter'
 import DataRequest from '@/models/DataRequest'
 
 interface RouteParams {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }
 
 // GET /api/gdpr/requests/[id]/download — download export as JSON
@@ -17,6 +17,8 @@ export async function GET(
   const auth = await requireAuth(req)
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
+  const { id } = await params
+
   if (auth.role !== 'admin' && auth.role !== 'manager') {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
@@ -24,7 +26,7 @@ export async function GET(
   await connectDB()
 
   const dataRequest = await DataRequest.findOne({
-    _id: params.id,
+    _id: id,
     organizationId: auth.organizationId,
   })
 
@@ -59,7 +61,7 @@ export async function GET(
   try {
     // Mark as processing
     await DataRequest.updateOne(
-      { _id: params.id, organizationId: auth.organizationId },
+      { _id: id, organizationId: auth.organizationId },
       { $set: { status: 'processing' } }
     )
 
@@ -70,7 +72,7 @@ export async function GET(
 
     // Mark as completed and cache export data
     await DataRequest.updateOne(
-      { _id: params.id, organizationId: auth.organizationId },
+      { _id: id, organizationId: auth.organizationId },
       {
         $set: {
           status: 'completed',
@@ -90,7 +92,7 @@ export async function GET(
     })
   } catch (err) {
     await DataRequest.updateOne(
-      { _id: params.id, organizationId: auth.organizationId },
+      { _id: id, organizationId: auth.organizationId },
       { $set: { status: 'failed' } }
     )
 

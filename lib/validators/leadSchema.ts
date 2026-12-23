@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { toUpdateSchema } from './updateSchema'
 
 export const CreateLeadSchema = z.object({
   name: z.string().min(1, 'Name is required').max(200).trim(),
@@ -14,7 +15,7 @@ export const CreateLeadSchema = z.object({
   notes: z.string().max(5000).optional().or(z.literal('')),
 })
 
-export const UpdateLeadSchema = CreateLeadSchema.partial()
+export const UpdateLeadSchema = toUpdateSchema(CreateLeadSchema)
 
 export const ConvertLeadSchema = z.object({
   dealTitle: z.string().min(1).max(300).trim(),

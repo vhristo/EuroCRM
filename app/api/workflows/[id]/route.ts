@@ -67,7 +67,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   const updated = await Workflow.findOneAndUpdate(
     { _id: id, organizationId: auth.organizationId },
     { $set: parsed.data },
-    { new: true }
+    { returnDocument: 'after' }
   ).lean<Record<string, unknown>>()
 
   if (!updated) {

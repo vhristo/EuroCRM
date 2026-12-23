@@ -90,7 +90,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   const updated = await Deal.findOneAndUpdate(
     { _id: id, organizationId: auth.organizationId },
     { $set: updateData },
-    { new: true }
+    { returnDocument: 'after' }
   ).lean()
 
   if (!updated) {

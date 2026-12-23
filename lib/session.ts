@@ -89,7 +89,7 @@ async function backfillLegacyMembership(userId: string): Promise<IMembershipDocu
   const membership = await Membership.findOneAndUpdate(
     { userId, organizationId: user.organizationId },
     { $setOnInsert: { userId, organizationId: user.organizationId, role } },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
   )
 
   await User.updateOne({ _id: userId }, { $set: { membershipsBackfilledAt: new Date() } })

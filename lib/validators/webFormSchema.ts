@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { toUpdateSchema } from './updateSchema'
 
 export const WebFormFieldSchema = z.object({
   id: z.string().min(1),
@@ -43,7 +44,7 @@ export const CreateWebFormSchema = z.object({
   active: z.boolean().default(true),
 })
 
-export const UpdateWebFormSchema = CreateWebFormSchema.partial()
+export const UpdateWebFormSchema = toUpdateSchema(CreateWebFormSchema)
 
 export type CreateWebFormInput = z.infer<typeof CreateWebFormSchema>
 export type UpdateWebFormInput = z.infer<typeof UpdateWebFormSchema>

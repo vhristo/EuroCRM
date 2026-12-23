@@ -102,7 +102,7 @@ The development setup provides hot reload for Next.js, local MongoDB, and does n
 | Service | Container | Port | Description |
 |---|---|---|---|
 | `app` | `eurocrm-app-dev` | 3000 | Next.js dev server with hot reload |
-| `mongo` | `eurocrm-mongo-dev` | 27017 | MongoDB 7 with healthcheck |
+| `mongo` | `eurocrm-mongo-dev` | 27017 | MongoDB 9 with healthcheck |
 
 The app mounts the project directory as a volume so changes are reflected immediately without rebuilding.
 
@@ -127,7 +127,7 @@ The production setup includes nginx as a reverse proxy.
 | Service | Container | Port | Description |
 |---|---|---|---|
 | `app` | `eurocrm-app` | 3000 (internal) | Next.js production build |
-| `mongo` | `eurocrm-mongo` | 27017 (internal only) | MongoDB 7 |
+| `mongo` | `eurocrm-mongo` | 27017 (internal only) | MongoDB 9 |
 | `nginx` | `eurocrm-nginx` | 80 | Nginx reverse proxy |
 
 Traffic flows: browser → nginx:80 → app:3000
@@ -135,6 +135,32 @@ Traffic flows: browser → nginx:80 → app:3000
 ### nginx configuration
 
 The nginx configuration is at `docker/nginx.conf`. For production with HTTPS, update the nginx config to add SSL certificates and redirect HTTP to HTTPS.
+
+### Upgrading from MongoDB 7
+
+MongoDB 9 refuses to start on a data volume created by version 7: the data must pass through 8.0 first. New installations can skip this.
+
+Take a backup before you start (see [MongoDB persistence](#mongodb-persistence)). For the development stack, add `-f docker-compose.dev.yml` to each `docker compose` command and use the container `eurocrm-mongo-dev`.
+
+```bash
+docker compose stop app
+
+# 1. Start 8.0 on the existing volume and commit the data to the 8.0 format
+MONGO_VERSION=8.0 docker compose up -d --wait mongo
+docker exec eurocrm-mongo mongosh -u admin -p "$MONGO_PASS" --eval \
+  'db.adminCommand({ setFeatureCompatibilityVersion: "8.0", confirm: true })'
+
+# 2. Start 9.0, then the app
+docker compose up -d --wait mongo
+docker compose up --build -d
+```
+
+Once you are happy with 9.0, enable its new features. Afterwards you can no longer go back to 8.0 without a backup:
+
+```bash
+docker exec eurocrm-mongo mongosh -u admin -p "$MONGO_PASS" --eval \
+  'db.adminCommand({ setFeatureCompatibilityVersion: "9.0", confirm: true })'
+```
 
 ### MongoDB persistence
 
@@ -151,9 +177,9 @@ docker cp eurocrm-mongo:/tmp/backup ./mongo-backup
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 20.19+
 - pnpm
-- MongoDB 7 running locally or remotely
+- MongoDB 9 running locally or remotely
 
 ### Setup
 

@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
     const oldHash = await hashToken(token)
 
     // Atomic single-use consumption: match on the hash and remove it in one
-    // operation, so two concurrent refreshes cannot both succeed. `new: false`
+    // operation, so two concurrent refreshes cannot both succeed. `returnDocument: 'before'`
     // returns the pre-update document, which still holds the consumed subdocument
     // so its stored expiry can be checked.
     const user = await User.findOneAndUpdate(
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
         'refreshTokens.tokenHash': oldHash,
       },
       { $pull: { refreshTokens: { tokenHash: oldHash } } },
-      { new: false }
+      { returnDocument: 'before' }
     )
 
     if (!user) {

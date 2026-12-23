@@ -47,7 +47,7 @@ export async function PUT(req: NextRequest, context: RouteContext) {
   const activity = await Activity.findOneAndUpdate(
     { _id: id, organizationId: auth.organizationId },
     { $set: updateData },
-    { new: true }
+    { returnDocument: 'after' }
   ).lean()
 
   if (!activity) {

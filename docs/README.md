@@ -31,11 +31,11 @@ EuroCRM is a PipeDrive-inspired CRM SaaS built for European SMBs and sales teams
 
 | Layer | Technology |
 |---|---|
-| Framework | Next.js 14+ (App Router) |
+| Framework | Next.js 16 (App Router) |
 | Language | TypeScript (strict mode, no `any`) |
 | State Management | Redux Toolkit + RTK Query |
 | UI | Material UI v5 + Tailwind CSS |
-| Database | MongoDB 7 via Mongoose ODM |
+| Database | MongoDB 9 via Mongoose ODM |
 | Authentication | JWT (access token in memory, refresh token as HttpOnly cookie) |
 | Validation | Zod on all API inputs |
 | Forms | react-hook-form + zodResolver |
@@ -52,7 +52,7 @@ EuroCRM is a PipeDrive-inspired CRM SaaS built for European SMBs and sales teams
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 20.19+ (Docker images use 24)
 - pnpm (`npm install -g pnpm`)
 - Docker and Docker Compose (for containerized development)
 
