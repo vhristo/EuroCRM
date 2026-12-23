@@ -83,7 +83,7 @@ When a recipient clicks a link:
 2. Each click record includes `timestamp`, `url`, `ip`, and `userAgent`
 3. The recipient is redirected (HTTP 302) to the original URL
 
-Links that start with `mailto:`, `tel:`, or that already point to the tracker endpoint are not rewritten.
+Only `http://` and `https://` links are rewritten, except those that already point to the tracker endpoint.
 
 ---
 

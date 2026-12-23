@@ -6,7 +6,7 @@ export interface ICampaignRecipient {
   organizationId: string
   contactId: string
   email: string
-  status: 'pending' | 'sent' | 'failed' | 'opened' | 'clicked'
+  status: 'pending' | 'sending' | 'sent' | 'failed' | 'opened' | 'clicked'
   sentAt?: string
   openedAt?: string
   clickedAt?: string
@@ -25,6 +25,8 @@ export interface ICampaignRecipientDocument
   sentAt?: Date
   openedAt?: Date
   clickedAt?: Date
+  attempts: number
+  nextAttemptAt?: Date | null
 }
 
 const campaignRecipientSchema = new Schema<ICampaignRecipientDocument>(
@@ -52,13 +54,15 @@ const campaignRecipientSchema = new Schema<ICampaignRecipientDocument>(
     },
     status: {
       type: String,
-      enum: ['pending', 'sent', 'failed', 'opened', 'clicked'],
+      enum: ['pending', 'sending', 'sent', 'failed', 'opened', 'clicked'],
       default: 'pending',
     },
     sentAt: { type: Date },
     openedAt: { type: Date },
     clickedAt: { type: Date },
     errorMessage: { type: String },
+    attempts: { type: Number, default: 0 },
+    nextAttemptAt: { type: Date },
   },
   {
     timestamps: true,
@@ -67,7 +71,7 @@ const campaignRecipientSchema = new Schema<ICampaignRecipientDocument>(
 
 campaignRecipientSchema.index({ campaignId: 1, organizationId: 1 })
 campaignRecipientSchema.index({ contactId: 1 })
-campaignRecipientSchema.index({ campaignId: 1, status: 1 })
+campaignRecipientSchema.index({ campaignId: 1, status: 1, nextAttemptAt: 1 })
 
 const CampaignRecipient =
   mongoose.models.CampaignRecipient ??

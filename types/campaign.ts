@@ -23,6 +23,8 @@ export interface ICampaign {
   status: 'draft' | 'scheduled' | 'sending' | 'sent' | 'paused'
   scheduledAt?: string
   stats: ICampaignStats
+  /** Why sending paused or is being retried. */
+  lastError?: string
   createdBy: string
   createdAt: string
   updatedAt: string
@@ -34,7 +36,7 @@ export interface ICampaignRecipient {
   organizationId: string
   contactId: string
   email: string
-  status: 'pending' | 'sent' | 'failed' | 'opened' | 'clicked'
+  status: 'pending' | 'sending' | 'sent' | 'failed' | 'opened' | 'clicked'
   sentAt?: string
   openedAt?: string
   clickedAt?: string

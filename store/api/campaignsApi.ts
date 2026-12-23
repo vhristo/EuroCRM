@@ -58,8 +58,7 @@ export interface PreviewResponse {
 
 export interface SendResult {
   success: true
-  sent: number
-  failed: number
+  totalRecipients: number
 }
 
 export interface TestResult {
@@ -140,6 +139,7 @@ export const campaignsApi = baseApi.injectEndpoints({
     >({
       query: ({ id, ...params }) => ({ url: `/campaigns/${id}/recipients`, params }),
       providesTags: (_result, _error, { id }) => [{ type: 'Campaign' as const, id: `recipients-${id}` }],
+      keepUnusedDataFor: 0,
     }),
 
     // Preview with merge tags

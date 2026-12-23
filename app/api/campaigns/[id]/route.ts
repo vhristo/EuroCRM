@@ -3,6 +3,7 @@ import { requireAuth } from '@/lib/auth'
 import { connectDB } from '@/lib/db'
 import { UpdateCampaignSchema } from '@/lib/validators/campaignSchema'
 import Campaign from '@/models/Campaign'
+import CampaignRecipient from '@/models/CampaignRecipient'
 
 type RouteContext = { params: Promise<{ id: string }> }
 
@@ -118,7 +119,19 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
       )
     }
 
-    await Campaign.deleteOne({ _id: id, organizationId: auth.organizationId })
+    // Checked again here in case sending started in the meantime
+    const deleted = await Campaign.findOneAndDelete({
+      _id: id,
+      organizationId: auth.organizationId,
+      status: { $ne: 'sending' },
+    })
+    if (!deleted) {
+      return NextResponse.json(
+        { error: 'Cannot delete a campaign that is currently sending' },
+        { status: 409 }
+      )
+    }
+    await CampaignRecipient.deleteMany({ campaignId: id, organizationId: auth.organizationId })
 
     return NextResponse.json({ success: true })
   } catch (error: unknown) {

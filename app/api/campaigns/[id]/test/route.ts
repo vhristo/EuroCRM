@@ -54,7 +54,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
 
     await sendEmail(emailConfig, {
       to: currentUser.email as string,
-      subject: `[TEST] ${campaign.subject}`,
+      subject: `[TEST] ${replaceTextMergeTags(campaign.subject, mergeContact)}`,
       htmlBody: personalizedHtml,
       textBody: personalizedText,
       trackingId: `test-${nanoid(10)}`,

@@ -39,6 +39,7 @@ import {
 import { useAppDispatch } from '@/store/hooks'
 import { addNotification } from '@/store/slices/uiSlice'
 import { formatDate } from '@/utils/formatters'
+import { getApiErrorMessage } from '@/utils/apiError'
 import { CampaignForm } from '@/components/campaigns/CampaignForm'
 import { CampaignStats } from '@/components/campaigns/CampaignStats'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -66,11 +67,15 @@ const RECIPIENT_STATUS_COLOR: Record<
   'default' | 'primary' | 'success' | 'error' | 'info'
 > = {
   pending: 'default',
+  sending: 'info',
   sent: 'primary',
   opened: 'success',
   clicked: 'info',
   failed: 'error',
 }
+
+/** Progress while sending; afterwards opens and clicks still trickle in. */
+const POLL_MS: Partial<Record<ICampaign['status'], number>> = { sending: 3000, sent: 30000 }
 
 export default function CampaignDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -86,10 +91,17 @@ export default function CampaignDetailPage() {
     pageSize: 20,
   })
 
-  const { data: campaign, isLoading } = useGetCampaignQuery(id)
+  const [pollingInterval, setPollingInterval] = useState(0)
+  const { data: campaign, isLoading } = useGetCampaignQuery(id, {
+    pollingInterval,
+    refetchOnMountOrArgChange: true,
+  })
+  const wantedInterval = (campaign && POLL_MS[campaign.status]) ?? 0
+  if (wantedInterval !== pollingInterval) setPollingInterval(wantedInterval)
+
   const { data: recipientsData, isLoading: recipientsLoading } = useGetCampaignRecipientsQuery(
     { id, page: recipientPagination.page + 1, limit: recipientPagination.pageSize },
-    { skip: activeTab !== 2 }
+    { skip: activeTab !== 2, pollingInterval }
   )
 
   const [sendCampaign, { isLoading: isSending }] = useSendCampaignMutation()
@@ -106,11 +118,16 @@ export default function CampaignDetailPage() {
       dispatch(
         addNotification({
           type: 'success',
-          message: `Campaign started — ${result.sent} sent, ${result.failed} failed`,
+          message: `Sending to ${result.totalRecipients} recipients in the background`,
         })
       )
-    } catch {
-      dispatch(addNotification({ type: 'error', message: 'Failed to start campaign' }))
+    } catch (error: unknown) {
+      dispatch(
+        addNotification({
+          type: 'error',
+          message: getApiErrorMessage(error, 'Failed to start campaign'),
+        })
+      )
     }
   }
 
@@ -247,6 +264,17 @@ export default function CampaignDetailPage() {
           sx={{ textTransform: 'capitalize' }}
         />
       </Box>
+
+      {campaign.lastError && (
+        <Alert severity={campaign.status === 'paused' ? 'error' : 'warning'}>
+          <div>{campaign.lastError}</div>
+          <div>
+            {campaign.status === 'paused'
+              ? 'Sending is paused. Fix the problem, then press Resume to continue with the remaining recipients.'
+              : 'Trying again shortly.'}
+          </div>
+        </Alert>
+      )}
 
       {/* Action buttons */}
       <Box display="flex" gap={1} flexWrap="wrap">

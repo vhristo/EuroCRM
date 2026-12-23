@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { connectDB } from '@/lib/db'
-import EmailMessage from '@/models/EmailMessage'
+import { recordOpen } from '@/lib/emailTracking'
 
 // 1×1 transparent GIF
 const TRACKING_PIXEL = Buffer.from(
@@ -15,8 +14,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   if (tid) {
     // Fire-and-forget — do not block the pixel response on DB write
-    void recordOpen(tid, req).catch(() => {
-      // silently ignore tracking errors
+    void recordOpen(tid, trackingClient(req)).catch((error: unknown) => {
+      console.error('[email tracking] open', error)
     })
   }
 
@@ -31,26 +30,12 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   })
 }
 
-async function recordOpen(trackingId: string, req: NextRequest): Promise<void> {
-  await connectDB()
-
-  const ip =
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    req.headers.get('x-real-ip') ??
-    undefined
-
-  const userAgent = req.headers.get('user-agent') ?? undefined
-
-  await EmailMessage.findOneAndUpdate(
-    { trackingId },
-    {
-      $push: {
-        opens: {
-          timestamp: new Date(),
-          ip,
-          userAgent,
-        },
-      },
-    }
-  )
+function trackingClient(req: NextRequest) {
+  return {
+    ip:
+      req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
+      req.headers.get('x-real-ip') ??
+      undefined,
+    userAgent: req.headers.get('user-agent') ?? undefined,
+  }
 }

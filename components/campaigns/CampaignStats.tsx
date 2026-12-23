@@ -74,21 +74,15 @@ export function CampaignStats({ stats }: CampaignStatsProps) {
     { name: 'Failed', value: failed, fill: PIE_COLORS.failed },
   ]
 
+  // Everyone who clicked also opened, and everyone who opened was sent to, so
+  // each slice counts only the recipients who got no further.
   const pieData = [
-    { name: 'Sent', value: sent },
-    { name: 'Opened', value: opened },
-    { name: 'Clicked', value: clicked },
-    { name: 'Failed', value: failed },
-    { name: 'Pending', value: pending },
+    { name: 'Not opened', value: Math.max(0, sent - opened), fill: PIE_COLORS.sent },
+    { name: 'Opened only', value: Math.max(0, opened - clicked), fill: PIE_COLORS.opened },
+    { name: 'Clicked', value: clicked, fill: PIE_COLORS.clicked },
+    { name: 'Failed', value: failed, fill: PIE_COLORS.failed },
+    { name: 'Pending', value: pending, fill: PIE_COLORS.pending },
   ].filter((d) => d.value > 0)
-
-  const pieColors = [
-    PIE_COLORS.sent,
-    PIE_COLORS.opened,
-    PIE_COLORS.clicked,
-    PIE_COLORS.failed,
-    PIE_COLORS.pending,
-  ]
 
   return (
     <Box>
@@ -186,8 +180,8 @@ export function CampaignStats({ stats }: CampaignStatsProps) {
                   paddingAngle={2}
                   dataKey="value"
                 >
-                  {pieData.map((_entry, index) => (
-                    <Cell key={index} fill={pieColors[index % pieColors.length]} />
+                  {pieData.map((entry) => (
+                    <Cell key={entry.name} fill={entry.fill} />
                   ))}
                 </Pie>
                 <Tooltip formatter={(val) => Number(val ?? 0).toLocaleString()} />

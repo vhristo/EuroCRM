@@ -12,9 +12,22 @@ export interface ICampaign {
   status: 'draft' | 'scheduled' | 'sending' | 'sent' | 'paused'
   scheduledAt?: string
   stats: ICampaignStats
+  /** Why sending paused or is being retried. */
+  lastError?: string
   createdBy: string
   createdAt: string
   updatedAt: string
+}
+
+/** Queue state owned by the campaign worker (lib/campaigns). Never sent to clients. */
+export interface ICampaignDelivery {
+  /** Set when sending starts. The worker ignores campaigns without it. */
+  startedAt?: Date
+  leaseOwner?: string
+  leaseUntil?: Date
+  nextRunAt?: Date
+  lastBatchAt?: Date
+  connectionFailures?: number
 }
 
 export interface ICampaignDocument
@@ -23,6 +36,7 @@ export interface ICampaignDocument
   organizationId: Types.ObjectId
   createdBy: Types.ObjectId
   scheduledAt?: Date
+  delivery?: ICampaignDelivery
 }
 
 const recipientFilterSchema = new Schema<ICampaignRecipientFilter>(
@@ -41,6 +55,18 @@ const statsSchema = new Schema<ICampaignStats>(
     opened: { type: Number, default: 0 },
     clicked: { type: Number, default: 0 },
     failed: { type: Number, default: 0 },
+  },
+  { _id: false }
+)
+
+const deliverySchema = new Schema<ICampaignDelivery>(
+  {
+    startedAt: { type: Date },
+    leaseOwner: { type: String },
+    leaseUntil: { type: Date },
+    nextRunAt: { type: Date },
+    lastBatchAt: { type: Date },
+    connectionFailures: { type: Number },
   },
   { _id: false }
 )
@@ -94,6 +120,8 @@ const campaignSchema = new Schema<ICampaignDocument>(
         failed: 0,
       }),
     },
+    lastError: { type: String },
+    delivery: { type: deliverySchema, select: false },
     createdBy: {
       type: Schema.Types.ObjectId,
       ref: 'User',
@@ -107,6 +135,8 @@ const campaignSchema = new Schema<ICampaignDocument>(
 
 campaignSchema.index({ organizationId: 1, status: 1 })
 campaignSchema.index({ organizationId: 1, createdAt: -1 })
+// The worker's query for the next campaign to send, across organizations
+campaignSchema.index({ status: 1, 'delivery.lastBatchAt': 1 })
 
 const Campaign =
   mongoose.models.Campaign ?? mongoose.model<ICampaignDocument>('Campaign', campaignSchema)

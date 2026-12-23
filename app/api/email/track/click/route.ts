@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { connectDB } from '@/lib/db'
-import EmailMessage from '@/models/EmailMessage'
+import { recordClick } from '@/lib/emailTracking'
 
 // PUBLIC route — no auth required
 export async function GET(req: NextRequest): Promise<NextResponse> {
@@ -9,14 +8,15 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const url = searchParams.get('url')
 
   // Record the click asynchronously before redirecting
-  if (tid && url) {
-    void recordClick(tid, url, req).catch(() => {
-      // silently ignore tracking errors
+  if (tid && url && isValidUrl(url)) {
+    void recordClick(tid, url, trackingClient(req)).catch((error: unknown) => {
+      console.error('[email tracking] click', error)
     })
   }
 
   // Redirect to the original URL; fall back to homepage if missing/invalid
-  const destination = url && isValidUrl(url) ? url : '/'
+  const destination =
+    url && isValidUrl(url) ? url : (process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000')
 
   return NextResponse.redirect(destination, { status: 302 })
 }
@@ -30,31 +30,12 @@ function isValidUrl(url: string): boolean {
   }
 }
 
-async function recordClick(
-  trackingId: string,
-  url: string,
-  req: NextRequest
-): Promise<void> {
-  await connectDB()
-
-  const ip =
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    req.headers.get('x-real-ip') ??
-    undefined
-
-  const userAgent = req.headers.get('user-agent') ?? undefined
-
-  await EmailMessage.findOneAndUpdate(
-    { trackingId },
-    {
-      $push: {
-        clicks: {
-          timestamp: new Date(),
-          url,
-          ip,
-          userAgent,
-        },
-      },
-    }
-  )
+function trackingClient(req: NextRequest) {
+  return {
+    ip:
+      req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
+      req.headers.get('x-real-ip') ??
+      undefined,
+    userAgent: req.headers.get('user-agent') ?? undefined,
+  }
 }

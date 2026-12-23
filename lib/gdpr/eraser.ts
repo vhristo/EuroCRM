@@ -2,6 +2,7 @@ import { connectDB } from '@/lib/db'
 import Contact from '@/models/Contact'
 import Deal from '@/models/Deal'
 import Activity from '@/models/Activity'
+import { ERASED_EMAIL_DOMAIN } from '@/utils/constants'
 
 export async function anonymizeContact(
   organizationId: string,
@@ -22,7 +23,7 @@ export async function anonymizeContact(
   const contactUpdates: Record<string, unknown> = {
     firstName: 'REDACTED',
     lastName: 'REDACTED',
-    email: `redacted-${contactId}@deleted.invalid`,
+    email: `redacted-${contactId}@${ERASED_EMAIL_DOMAIN}`,
     phone: null,
     address: null,
     notes: null,

@@ -31,6 +31,7 @@ import {
 import { useAppDispatch } from '@/store/hooks'
 import { addNotification } from '@/store/slices/uiSlice'
 import { formatDate } from '@/utils/formatters'
+import { getApiErrorMessage } from '@/utils/apiError'
 import type { ICampaign } from '@/types/campaign'
 
 const STATUS_COLOR: Record<
@@ -44,6 +45,9 @@ const STATUS_COLOR: Record<
   paused: 'error',
 }
 
+/** How often to refresh progress while a campaign is sending. */
+const SENDING_POLL_MS = 3000
+
 export function CampaignList() {
   const router = useRouter()
   const dispatch = useAppDispatch()
@@ -54,10 +58,18 @@ export function CampaignList() {
   })
   const [deleteTarget, setDeleteTarget] = useState<ICampaign | null>(null)
 
-  const { data, isLoading, isFetching } = useGetCampaignsQuery({
-    page: paginationModel.page + 1,
-    limit: paginationModel.pageSize,
-  })
+  const [isAnySending, setIsAnySending] = useState(false)
+
+  const { data, isLoading } = useGetCampaignsQuery(
+    {
+      page: paginationModel.page + 1,
+      limit: paginationModel.pageSize,
+    },
+    { pollingInterval: isAnySending ? SENDING_POLL_MS : 0, refetchOnMountOrArgChange: true }
+  )
+
+  const anySending = data?.items.some((c) => c.status === 'sending') ?? false
+  if (anySending !== isAnySending) setIsAnySending(anySending)
 
   const [deleteCampaign, { isLoading: isDeleting }] = useDeleteCampaignMutation()
   const [sendCampaign] = useSendCampaignMutation()
@@ -79,11 +91,16 @@ export function CampaignList() {
         dispatch(
           addNotification({
             type: 'success',
-            message: `Campaign started — ${result.sent} sent, ${result.failed} failed`,
+            message: `Sending to ${result.totalRecipients} recipients in the background`,
           })
         )
-      } catch {
-        dispatch(addNotification({ type: 'error', message: 'Failed to start campaign' }))
+      } catch (error: unknown) {
+        dispatch(
+          addNotification({
+            type: 'error',
+            message: getApiErrorMessage(error, 'Failed to start campaign'),
+          })
+        )
       }
     },
     [sendCampaign, dispatch]
@@ -265,7 +282,7 @@ export function CampaignList() {
       <DataTable
         rows={rows}
         columns={columns}
-        loading={isLoading || isFetching}
+        loading={isLoading}
         paginationModel={paginationModel}
         onPaginationModelChange={setPaginationModel}
         rowCount={data?.total ?? 0}
