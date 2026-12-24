@@ -16,7 +16,6 @@ export interface CreateCampaignInput {
     ownerId?: string
     country?: string
   }
-  scheduledAt?: string
 }
 
 export interface UpdateCampaignInput {
@@ -29,7 +28,6 @@ export interface UpdateCampaignInput {
     ownerId?: string
     country?: string
   }
-  scheduledAt?: string
 }
 
 export interface GetCampaignsParams {
@@ -123,6 +121,28 @@ export const campaignsApi = baseApi.injectEndpoints({
       ],
     }),
 
+    // Schedule a draft, or move a scheduled campaign
+    scheduleCampaign: builder.mutation<{ success: true }, { id: string; scheduledAt: string }>({
+      query: ({ id, scheduledAt }) => ({
+        url: `/campaigns/${id}/schedule`,
+        method: 'POST',
+        body: { scheduledAt },
+      }),
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: 'Campaign' as const, id },
+        { type: 'Campaign' as const, id: 'LIST' },
+      ],
+    }),
+
+    // Back to a draft
+    cancelCampaignSchedule: builder.mutation<{ success: true }, string>({
+      query: (id) => ({ url: `/campaigns/${id}/schedule`, method: 'DELETE' }),
+      invalidatesTags: (_result, _error, id) => [
+        { type: 'Campaign' as const, id },
+        { type: 'Campaign' as const, id: 'LIST' },
+      ],
+    }),
+
     // Pause campaign
     pauseCampaign: builder.mutation<{ success: true }, string>({
       query: (id) => ({ url: `/campaigns/${id}/pause`, method: 'POST' }),
@@ -162,6 +182,8 @@ export const {
   useUpdateCampaignMutation,
   useDeleteCampaignMutation,
   useSendCampaignMutation,
+  useScheduleCampaignMutation,
+  useCancelCampaignScheduleMutation,
   usePauseCampaignMutation,
   useGetCampaignRecipientsQuery,
   usePreviewCampaignMutation,

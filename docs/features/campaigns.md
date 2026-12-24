@@ -8,14 +8,14 @@ Campaigns send bulk emails to a filtered list of contacts. Each campaign has a s
 
 ```
 draft  →  sending  →  sent
-               ↓
-            paused  →  sending (resume)
+  ↓ ↑        ↑ ↓
+scheduled ───┘ paused  →  sending (resume)
 ```
 
 | Status | Meaning |
 |---|---|
 | `draft` | Being composed; not yet sent |
-| `scheduled` | Scheduled for future sending (field stored, but nothing sends it automatically yet) |
+| `scheduled` | Starts by itself at `scheduledAt` (see [Scheduling](#scheduling)) |
 | `sending` | Being sent by the background worker |
 | `sent` | All recipients have been processed |
 | `paused` | Paused by a user, or by the worker after a mail server problem (see `lastError`) |
@@ -34,9 +34,9 @@ draft  →  sending  →  sent
 | `textBody` | string | Optional | Plain-text fallback (supports merge tags) |
 | `recipientFilter` | object | — | Filter defining which contacts receive this campaign |
 | `status` | string (enum) | Default `draft` | Campaign status |
-| `scheduledAt` | string (ISO 8601) | Optional | Scheduled send time |
+| `scheduledAt` | string (ISO 8601) | — | When a `scheduled` campaign starts. Set through the schedule endpoint only |
 | `stats` | Stats object | — | Delivery statistics |
-| `lastError` | string | Optional | Why sending was paused or is being retried |
+| `lastError` | string | Optional | Why sending was paused, is being retried, or did not start as scheduled |
 | `createdBy` | string | — | User who created the campaign |
 | `createdAt` | string (ISO 8601) | — | Creation timestamp |
 | `updatedAt` | string (ISO 8601) | — | Last update timestamp |
@@ -159,6 +159,28 @@ Links in previews and test emails only show a notice.
 
 ---
 
+## Scheduling
+
+```
+POST /api/campaigns/:id/schedule
+{ "scheduledAt": "2027-01-15T08:00:00Z" }
+```
+
+The campaign becomes `scheduled`, and the worker starts it within a few seconds of that time. It can start later when the worker is busy with other campaigns. In the app, times are in the time zone of the browser.
+
+- The recipient list is built when sending starts. Contacts added after scheduling get the email, and people who unsubscribed do not.
+- A scheduled campaign cannot be edited. Cancel the schedule first (`DELETE /api/campaigns/:id/schedule`), which makes it a draft again.
+- Scheduling it again changes the time. `POST /api/campaigns/:id/send` sends it right away.
+
+The campaign goes back to `draft` with the reason in `lastError` when:
+
+- there is no SMTP configuration, or no contact matches the filter
+- the app was not running and the time passed more than 24 hours ago. After a shorter interruption, it is sent late
+
+A wrong password or an unreachable mail server is only noticed after sending has started, and is handled [as usual](#when-sending-fails).
+
+---
+
 ## Pausing and Resuming
 
 ```
@@ -229,7 +251,12 @@ Returns a paginated list of matching contacts based on the current `recipientFil
 | `recipientFilter.tags` | Array of strings, max 20 items, each max 50 chars |
 | `recipientFilter.ownerId` | Optional string |
 | `recipientFilter.country` | Optional string, max 100 |
-| `scheduledAt` | Optional ISO 8601 datetime string |
+
+### Schedule campaign
+
+| Field | Rule |
+|---|---|
+| `scheduledAt` | Required, ISO 8601 in UTC (`2027-01-15T08:00:00Z`), in the future and within a year |
 
 ---
 
@@ -243,6 +270,8 @@ Returns a paginated list of matching contacts based on the current `recipientFil
 | PUT | `/api/campaigns/:id` | Update a campaign |
 | DELETE | `/api/campaigns/:id` | Delete a campaign |
 | POST | `/api/campaigns/:id/send` | Start or resume sending |
+| POST | `/api/campaigns/:id/schedule` | Schedule a draft, or change the time |
+| DELETE | `/api/campaigns/:id/schedule` | Cancel the schedule |
 | POST | `/api/campaigns/:id/pause` | Pause sending |
 | POST | `/api/campaigns/:id/test` | Send a test email |
 | GET, POST | `/api/public/unsubscribe/:token` | Public confirmation page; POST unsubscribes |

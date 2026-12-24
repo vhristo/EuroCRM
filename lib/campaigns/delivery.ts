@@ -20,7 +20,7 @@ const MAX_CONSECUTIVE_TEMPORARY = 3
 
 const MINUTE = 60_000
 export const LEASE_MS = 2 * MINUTE
-const HEARTBEAT_MS = 30_000
+export const HEARTBEAT_MS = 30_000
 
 type Lease = { _id: Types.ObjectId; 'delivery.leaseOwner': string }
 

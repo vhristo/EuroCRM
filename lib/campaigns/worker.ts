@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto'
 import { connectDB } from '@/lib/db'
 import Campaign, { type ICampaignDocument } from '@/models/Campaign'
 import { deliverBatch, LEASE_MS } from './delivery'
+import { startDueCampaign } from './start'
 
 /** Campaigns sent at the same time, so a slow mail server delays only its owner. */
 const CONCURRENCY = 3
@@ -42,6 +43,8 @@ async function runLoop(worker: CampaignWorker): Promise<never> {
   for (;;) {
     try {
       await connectDB()
+      if (await startDueCampaign()) continue
+
       const campaign = await claimCampaign(owner)
       if (campaign) {
         await deliverBatch(campaign, owner)
