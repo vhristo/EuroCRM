@@ -38,8 +38,6 @@ export default function SalesChart({
   currency = 'EUR',
   height = 300,
 }: SalesChartProps) {
-  const formatTooltip = (val: number) => formatCurrency(val, currency)
-
   return (
     <ResponsiveContainer width="100%" height={height}>
       <BarChart data={data} margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
@@ -50,7 +48,7 @@ export default function SalesChart({
           tick={{ fill: '#6b7280' }}
           tickFormatter={(val: number) => formatCurrency(val, currency)}
         />
-        <Tooltip formatter={formatTooltip} />
+        <Tooltip formatter={(val) => formatCurrency(Number(val ?? 0), currency)} />
         <Legend />
         <Bar
           dataKey={barKey}

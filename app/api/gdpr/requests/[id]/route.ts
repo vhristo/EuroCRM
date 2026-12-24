@@ -4,7 +4,7 @@ import { connectDB } from '@/lib/db'
 import DataRequest from '@/models/DataRequest'
 
 interface RouteParams {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }
 
 // GET /api/gdpr/requests/[id] — get single data request status
@@ -15,6 +15,8 @@ export async function GET(
   const auth = await requireAuth(req)
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
+  const { id } = await params
+
   if (auth.role !== 'admin' && auth.role !== 'manager') {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
@@ -22,7 +24,7 @@ export async function GET(
   await connectDB()
 
   const doc = await DataRequest.findOne({
-    _id: params.id,
+    _id: id,
     organizationId: auth.organizationId,
   }).lean<Record<string, unknown>>()
 

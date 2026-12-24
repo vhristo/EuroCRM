@@ -76,7 +76,7 @@ export async function PUT(req: NextRequest, context: RouteContext) {
     const updated = await Deal.findOneAndUpdate(
       { _id: id, organizationId: auth.organizationId },
       { $set: updateData },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     ).lean<Record<string, unknown>>()
 
     if (!updated) {

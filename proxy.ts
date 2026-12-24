@@ -10,7 +10,7 @@ const publicPaths = [
   '/api/email/track',
 ]
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
 
   if (publicPaths.some((p) => pathname.startsWith(p))) {
@@ -18,7 +18,7 @@ export function middleware(req: NextRequest) {
   }
 
   // V1 public API — authenticated via X-API-Key header, not Bearer token.
-  // The middleware does a quick presence check; the route handlers perform
+  // The proxy does a quick presence check; the route handlers perform
   // full API key validation via requireApiKey().
   if (pathname.startsWith('/api/v1/')) {
     const apiKey = req.headers.get('x-api-key')

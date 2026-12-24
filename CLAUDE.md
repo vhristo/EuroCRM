@@ -18,7 +18,7 @@
 
 | Layer | Technology | Notes |
 |---|---|---|
-| Framework | Next.js 14+ (App Router) | Server + Client Components |
+| Framework | Next.js 16 (App Router) | Server + Client Components |
 | Language | TypeScript (strict) | No `any` — use `unknown` + narrowing |
 | State | Redux + Redux Toolkit | RTK Query for all API calls |
 | UI Library | MUI v5 (Material UI) | DataGrid, Dialog, Drawer, DatePicker |
@@ -150,7 +150,7 @@ eurocrm/
 ├── utils/
 │   ├── formatters.ts                # formatCurrency, formatDate
 │   └── constants.ts
-├── middleware.ts                    # Next.js route protection
+├── proxy.ts                         # Next.js route protection (formerly middleware.ts)
 ├── docker-compose.yml
 ├── docker-compose.dev.yml
 ├── docker/
@@ -357,7 +357,7 @@ docker compose -f docker-compose.dev.yml up
 docker compose up --build
 ```
 
-Services: `app` (Next.js), `mongo` (MongoDB 7), `nginx` (reverse proxy + SSL)
+Services: `app` (Next.js), `mongo` (MongoDB 9), `nginx` (reverse proxy + SSL)
 
 ---
 

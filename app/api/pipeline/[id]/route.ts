@@ -52,7 +52,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   const updated = await Pipeline.findOneAndUpdate(
     { _id: id, organizationId: auth.organizationId },
     { $set: parsed.data },
-    { new: true }
+    { returnDocument: 'after' }
   ).lean()
 
   if (!updated) {

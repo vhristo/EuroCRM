@@ -251,7 +251,7 @@ Three roles are available:
 
 ## Route Protection
 
-Next.js middleware (`middleware.ts`) enforces authentication at the edge:
+The Next.js proxy (`proxy.ts`, called middleware before Next.js 16) checks authentication before a request reaches a route:
 
 - `/login` and `/register` are public (no auth required)
 - `/api/auth/*` routes are public

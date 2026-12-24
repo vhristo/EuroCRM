@@ -57,7 +57,7 @@ export async function PUT(req: NextRequest, context: RouteContext) {
   const doc = await WebForm.findOneAndUpdate(
     { _id: id, organizationId: auth.organizationId },
     { $set: updateData },
-    { new: true }
+    { returnDocument: 'after' }
   ).lean<Record<string, unknown>>()
 
   if (!doc) {

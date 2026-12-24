@@ -81,7 +81,7 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
     {
       $set: updateFields,
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   ).lean<Record<string, unknown>>()
 
   return NextResponse.json(serializeConfig(doc!))

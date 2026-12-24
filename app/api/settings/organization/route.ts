@@ -58,7 +58,7 @@ export async function PUT(req: NextRequest) {
   const updated = await Organization.findByIdAndUpdate(
     auth.organizationId,
     { $set: updateData },
-    { new: true }
+    { returnDocument: 'after' }
   ).lean<Record<string, unknown>>()
 
   if (!updated) return NextResponse.json({ error: 'Organization not found' }, { status: 404 })

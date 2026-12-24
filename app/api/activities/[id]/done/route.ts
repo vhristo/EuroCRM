@@ -34,7 +34,7 @@ export async function PUT(req: NextRequest, context: RouteContext) {
         doneAt: newDone ? new Date() : null,
       },
     },
-    { new: true }
+    { returnDocument: 'after' }
   ).lean()
 
   // Fire-and-forget: trigger workflow only when activity is marked done (not undone)

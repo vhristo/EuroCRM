@@ -26,7 +26,7 @@ import { useGetEmailConfigQuery, useSaveEmailConfigMutation, useTestEmailConnect
 const ConfigSchema = z.object({
   host: z.string().min(1, 'SMTP host is required'),
   port: z
-    .number({ invalid_type_error: 'Port must be a number' })
+    .number({ error: 'Port must be a number' })
     .int()
     .min(1)
     .max(65535),

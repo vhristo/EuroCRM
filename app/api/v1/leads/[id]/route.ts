@@ -57,7 +57,7 @@ export async function PUT(req: NextRequest, context: RouteContext) {
     const updated = await Lead.findOneAndUpdate(
       { _id: id, organizationId: auth.organizationId },
       { $set: parsed.data },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     ).lean<Record<string, unknown>>()
 
     if (!updated) {

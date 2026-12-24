@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { toUpdateSchema } from './updateSchema'
 import { WEBHOOK_EVENTS } from '@/types/webhook'
 
 export const CreateWebhookSchema = z.object({
@@ -16,7 +17,7 @@ export const CreateWebhookSchema = z.object({
   active: z.boolean().optional().default(true),
 })
 
-export const UpdateWebhookSchema = CreateWebhookSchema.partial()
+export const UpdateWebhookSchema = toUpdateSchema(CreateWebhookSchema)
 
 export type CreateWebhookInput = z.infer<typeof CreateWebhookSchema>
 export type UpdateWebhookInput = z.infer<typeof UpdateWebhookSchema>

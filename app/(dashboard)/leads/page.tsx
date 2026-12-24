@@ -70,7 +70,7 @@ export default function LeadsPage() {
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm<CreateLeadInput>({
+  } = useForm<z.input<typeof CreateLeadSchema>, unknown, CreateLeadInput>({
     resolver: zodResolver(CreateLeadSchema),
     defaultValues: { name: '', email: '', phone: '', company: '', source: 'other', notes: '' },
   })

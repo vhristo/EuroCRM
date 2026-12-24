@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { useForm, Controller } from 'react-hook-form'
+import type { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   Box,
@@ -50,7 +51,7 @@ export default function WorkflowForm({
     setValue,
     reset,
     formState: { errors },
-  } = useForm<CreateWorkflowInput>({
+  } = useForm<z.input<typeof CreateWorkflowSchema>, unknown, CreateWorkflowInput>({
     resolver: zodResolver(CreateWorkflowSchema),
     defaultValues: DEFAULT_VALUES,
   })
@@ -69,7 +70,7 @@ export default function WorkflowForm({
     }
   }, [initialData, reset])
 
-  const conditions = watch('conditions')
+  const conditions = watch('conditions') ?? []
   const actions = watch('actions')
   const trigger = watch('trigger')
 

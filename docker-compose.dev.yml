@@ -31,7 +31,8 @@ services:
       - eurocrm-dev-network
 
   mongo:
-    image: mongo:7
+    # Upgrading a volume created by MongoDB 7? See docs/deployment.md first.
+    image: mongo:${MONGO_VERSION:-9.0}
     container_name: eurocrm-mongo-dev
     restart: unless-stopped
     ports:

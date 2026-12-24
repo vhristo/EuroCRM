@@ -50,7 +50,7 @@ export async function PUT(req: NextRequest) {
   const updated = await User.findOneAndUpdate(
     { _id: auth.userId },
     { $set: parsed.data },
-    { new: true }
+    { returnDocument: 'after' }
   ).lean<Record<string, unknown>>()
 
   if (!updated) return NextResponse.json({ error: 'User not found' }, { status: 404 })

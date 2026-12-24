@@ -6,7 +6,7 @@ import { UpdateCustomFieldSchema } from '@/lib/validators/customFieldSchema'
 import type { CustomFieldEntityType } from '@/types/customField'
 import { Types } from 'mongoose'
 
-type RouteParams = { params: { id: string } }
+type RouteParams = { params: Promise<{ id: string }> }
 
 function findFieldInOrg(
   org: InstanceType<typeof Organization>,
@@ -28,6 +28,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   const auth = await requireAuth(req)
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
+  const { id } = await params
+
   if (auth.role !== 'admin') {
     return NextResponse.json({ error: 'Forbidden — admin only' }, { status: 403 })
   }
@@ -44,7 +46,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     return NextResponse.json({ error: 'Organization not found' }, { status: 404 })
   }
 
-  const found = findFieldInOrg(org, params.id)
+  const found = findFieldInOrg(org, id)
   if (!found) {
     return NextResponse.json({ error: 'Custom field not found' }, { status: 404 })
   }
@@ -80,6 +82,8 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
   const auth = await requireAuth(req)
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
+  const { id } = await params
+
   if (auth.role !== 'admin') {
     return NextResponse.json({ error: 'Forbidden — admin only' }, { status: 403 })
   }
@@ -91,7 +95,7 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     return NextResponse.json({ error: 'Organization not found' }, { status: 404 })
   }
 
-  const found = findFieldInOrg(org, params.id)
+  const found = findFieldInOrg(org, id)
   if (!found) {
     return NextResponse.json({ error: 'Custom field not found' }, { status: 404 })
   }

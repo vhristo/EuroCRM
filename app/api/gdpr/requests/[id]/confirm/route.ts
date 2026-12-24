@@ -6,7 +6,7 @@ import { anonymizeContact } from '@/lib/gdpr/eraser'
 import DataRequest from '@/models/DataRequest'
 
 interface RouteParams {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }
 
 // POST /api/gdpr/requests/[id]/confirm — confirm and execute erasure
@@ -17,6 +17,8 @@ export async function POST(
 ): Promise<NextResponse> {
   const auth = await requireAuth(req)
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const { id } = await params
 
   // Erasure is admin-only
   if (auth.role !== 'admin') {
@@ -32,7 +34,7 @@ export async function POST(
   await connectDB()
 
   const dataRequest = await DataRequest.findOne({
-    _id: params.id,
+    _id: id,
     organizationId: auth.organizationId,
   })
 
@@ -63,7 +65,7 @@ export async function POST(
 
   // Mark as processing
   await DataRequest.updateOne(
-    { _id: params.id, organizationId: auth.organizationId },
+    { _id: id, organizationId: auth.organizationId },
     { $set: { status: 'processing' } }
   )
 
@@ -74,7 +76,7 @@ export async function POST(
     )
 
     await DataRequest.updateOne(
-      { _id: params.id, organizationId: auth.organizationId },
+      { _id: id, organizationId: auth.organizationId },
       {
         $set: {
           status: 'completed',
@@ -91,7 +93,7 @@ export async function POST(
     })
   } catch (err) {
     await DataRequest.updateOne(
-      { _id: params.id, organizationId: auth.organizationId },
+      { _id: id, organizationId: auth.organizationId },
       { $set: { status: 'failed' } }
     )
 

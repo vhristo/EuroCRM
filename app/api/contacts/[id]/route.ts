@@ -64,7 +64,7 @@ export async function PUT(req: NextRequest, context: RouteContext) {
     const updated = await Contact.findOneAndUpdate(
       { _id: id, organizationId: auth.organizationId },
       { $set: { ...contactData, ...customFieldSetPaths(customFieldResult.values) } },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     ).lean<Record<string, unknown>>()
 
     if (!updated) {
