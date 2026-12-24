@@ -126,7 +126,7 @@ The production setup includes nginx as a reverse proxy.
 
 | Service | Container | Port | Description |
 |---|---|---|---|
-| `app` | `eurocrm-app` | 3000 (internal) | Next.js production build |
+| `app` | `eurocrm-app` | 3000 (this machine only) | Next.js production build |
 | `mongo` | `eurocrm-mongo` | 27017 (internal only) | MongoDB 9 |
 | `nginx` | `eurocrm-nginx` | 80 | Nginx reverse proxy |
 
@@ -151,8 +151,9 @@ docker compose stop app
 
 # 1. Start 8.0 on the existing volume and commit the data to the 8.0 format
 MONGO_VERSION=8.0 docker compose up -d --wait mongo
-docker exec eurocrm-mongo mongosh -u admin -p "$MONGO_PASS" --eval \
-  'db.adminCommand({ setFeatureCompatibilityVersion: "8.0", confirm: true })'
+docker exec eurocrm-mongo sh -c 'mongosh --quiet \
+  -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" \
+  --eval "db.adminCommand({ setFeatureCompatibilityVersion: \"8.0\", confirm: true })"'
 
 # 2. Start 9.0, then the app
 docker compose up -d --wait mongo
@@ -162,8 +163,9 @@ docker compose up --build -d
 Once you are happy with 9.0, enable its new features. Afterwards you can no longer go back to 8.0 without a backup:
 
 ```bash
-docker exec eurocrm-mongo mongosh -u admin -p "$MONGO_PASS" --eval \
-  'db.adminCommand({ setFeatureCompatibilityVersion: "9.0", confirm: true })'
+docker exec eurocrm-mongo sh -c 'mongosh --quiet \
+  -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" \
+  --eval "db.adminCommand({ setFeatureCompatibilityVersion: \"9.0\", confirm: true })"'
 ```
 
 ### MongoDB persistence
@@ -171,8 +173,21 @@ docker exec eurocrm-mongo mongosh -u admin -p "$MONGO_PASS" --eval \
 MongoDB data is stored in a named volume `mongo_data` which persists across container restarts. To back up:
 
 ```bash
-docker exec eurocrm-mongo mongodump --out /tmp/backup --uri "mongodb://admin:$MONGO_PASS@localhost:27017/eurocrm?authSource=admin"
+docker exec eurocrm-mongo sh -c 'mongodump --db eurocrm --out /tmp/backup \
+  -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin'
 docker cp eurocrm-mongo:/tmp/backup ./mongo-backup
+```
+
+The commands on this page take the login from the container, so they work when it is only set in `.env`.
+
+To restore, **replacing the current data**:
+
+```bash
+docker compose stop app
+docker cp ./mongo-backup/. eurocrm-mongo:/tmp/restore
+docker exec eurocrm-mongo sh -c 'mongorestore --drop /tmp/restore \
+  -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin'
+docker compose start app
 ```
 
 ---

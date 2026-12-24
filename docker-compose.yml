@@ -1,5 +1,3 @@
-version: '3.9'
-
 services:
   app:
     build:
@@ -7,8 +5,9 @@ services:
       dockerfile: docker/Dockerfile
     container_name: eurocrm-app
     restart: unless-stopped
+    # Only for this machine. Visitors go through nginx.
     ports:
-      - '3000:3000'
+      - '127.0.0.1:3000:3000'
     environment:
       NODE_ENV: production
       MONGODB_URI: mongodb://${MONGO_USER:-admin}:${MONGO_PASS:?Set MONGO_PASS in .env}@mongo:27017/eurocrm?authSource=admin
