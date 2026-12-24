@@ -132,6 +132,10 @@ The production setup includes nginx as a reverse proxy.
 
 Traffic flows: browser → nginx:80 → app:3000
 
+### Campaign sending
+
+Campaigns are sent by a background worker inside the `app` process, so there is no extra service to run. The app must run as a long-lived server; serverless hosting does not work. Several `app` containers can share one database. See [Campaigns](./features/campaigns.md#sending).
+
 ### nginx configuration
 
 The nginx configuration is at `docker/nginx.conf`. For production with HTTPS, update the nginx config to add SSL certificates and redirect HTTP to HTTPS.

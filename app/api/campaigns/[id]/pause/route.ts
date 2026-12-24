@@ -30,8 +30,9 @@ export async function POST(req: NextRequest, context: RouteContext) {
       )
     }
 
+    // The status filter keeps a campaign that just finished from being reopened
     await Campaign.updateOne(
-      { _id: id, organizationId: auth.organizationId },
+      { _id: id, organizationId: auth.organizationId, status: 'sending' },
       { $set: { status: 'paused' } }
     )
 

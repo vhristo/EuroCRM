@@ -27,6 +27,12 @@ export async function connectDB(): Promise<typeof mongoose> {
     })
   }
 
-  cached.conn = await cached.promise
+  try {
+    cached.conn = await cached.promise
+  } catch (error: unknown) {
+    // Forget the failure, or every later call would get it back until a restart.
+    cached.promise = null
+    throw error
+  }
   return cached.conn
 }

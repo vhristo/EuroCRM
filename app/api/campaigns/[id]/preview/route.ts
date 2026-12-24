@@ -52,7 +52,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       : undefined
 
     return NextResponse.json({
-      subject: campaign.subject,
+      subject: replaceTextMergeTags(campaign.subject, mergeContact),
       htmlBody: previewHtml,
       textBody: previewText,
       sampleContact: mergeContact,

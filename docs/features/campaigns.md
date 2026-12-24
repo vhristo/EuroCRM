@@ -15,10 +15,10 @@ draft  →  sending  →  sent
 | Status | Meaning |
 |---|---|
 | `draft` | Being composed; not yet sent |
-| `scheduled` | Scheduled for future sending (field stored but scheduling is manual) |
-| `sending` | Active batch processing in progress |
+| `scheduled` | Scheduled for future sending (field stored, but nothing sends it automatically yet) |
+| `sending` | Being sent by the background worker |
 | `sent` | All recipients have been processed |
-| `paused` | Sending paused; can be resumed |
+| `paused` | Paused by a user, or by the worker after a mail server problem (see `lastError`) |
 
 ---
 
@@ -36,6 +36,7 @@ draft  →  sending  →  sent
 | `status` | string (enum) | Default `draft` | Campaign status |
 | `scheduledAt` | string (ISO 8601) | Optional | Scheduled send time |
 | `stats` | Stats object | — | Delivery statistics |
+| `lastError` | string | Optional | Why sending was paused or is being retried |
 | `createdBy` | string | — | User who created the campaign |
 | `createdAt` | string (ISO 8601) | — | Creation timestamp |
 | `updatedAt` | string (ISO 8601) | — | Last update timestamp |
@@ -58,8 +59,8 @@ Filters are ANDed together: a contact must match all specified criteria to be in
 |---|---|
 | `totalRecipients` | Number of contacts in the recipient list |
 | `sent` | Emails successfully sent |
-| `opened` | Emails opened (tracking pixel fired) |
-| `clicked` | Emails with at least one link clicked |
+| `opened` | Recipients who opened the email or clicked a link in it |
+| `clicked` | Recipients who clicked at least one link |
 | `failed` | Emails that failed to send |
 
 ---
@@ -100,18 +101,37 @@ When a campaign is sent (`POST /api/campaigns/:id/send`):
 
 ---
 
-## Batch Processing
+## Sending
 
-The campaign processor runs in batches of 50 recipients at a time. For each recipient:
+`POST /api/campaigns/:id/send` builds the recipient list, sets the campaign to `sending` and returns `{ success, totalRecipients }` right away. A background worker does the sending.
 
-1. Load the contact document for merge tag values
-2. Apply merge tag replacements to `htmlBody`, `textBody`, and `subject`
-3. Inject open tracking pixel and rewrite links (same as individual email sending)
-4. Send via the organization's configured SMTP
-5. Update the recipient status to `sent` (or `failed`) and record the timestamp
-6. Atomically increment `stats.sent` / `stats.failed`
+Contacts without an email address and contacts whose data was erased are left out, and contacts sharing an address get one email.
 
-When all recipients have been processed, the campaign status automatically changes to `sent`.
+### The worker
+
+The worker (`lib/campaigns/`) starts with the server through `instrumentation.ts`. It needs no extra service: the queue is the database.
+
+- It sends up to 3 campaigns at a time, in turns of 50 recipients each.
+- A campaign is leased to one worker loop at a time, so several app containers can run side by side.
+- After a restart, sending continues with the remaining recipients. If the process crashed, this can take up to 2 minutes, until the old lease expires.
+
+It needs a long-running server process, so it does not work on serverless hosting.
+
+### When sending fails
+
+| Problem | What happens |
+|---|---|
+| Mail server unreachable | Tried again after 1 and 2 minutes, then the campaign is paused with `lastError` |
+| Wrong SMTP credentials | Paused immediately with `lastError` |
+| Temporary rejection (SMTP 4xx) | That recipient is tried up to 3 times, a few minutes apart |
+| Permanent rejection (SMTP 5xx) or invalid address | Recipient marked `failed` |
+| Connection lost in the middle of an email, or the process crashed | Recipient marked `failed`, because the email may have arrived. It is never sent again automatically |
+
+When no recipients are left, the campaign becomes `sent`.
+
+### Opens and clicks
+
+Campaign emails use the same tracking endpoints as [individual emails](./email.md#open-tracking). Each recipient counts once for `opened` and once for `clicked`, however often they do either. A click also counts as an open, because many email clients block the tracking pixel.
 
 ---
 
@@ -121,7 +141,7 @@ When all recipients have been processed, the campaign status automatically chang
 POST /api/campaigns/:id/pause
 ```
 
-Sets `status` to `paused`. No further batches are processed.
+Sets `status` to `paused`. An email that is already being sent is finished first.
 
 To resume, trigger another send:
 
@@ -129,7 +149,9 @@ To resume, trigger another send:
 POST /api/campaigns/:id/send
 ```
 
-This sets `status` back to `sending` and resumes processing from the remaining `pending` recipients.
+This continues with the remaining `pending` recipients. Changes to the subject or body apply to them; changes to the recipient filter do not.
+
+Campaigns that an older version left in `sending` are not picked up automatically. Pause and resume them to send to the remaining recipients.
 
 ---
 

@@ -64,3 +64,6 @@ export const DEFAULT_PIPELINE_STAGES = [
   { name: 'Closed Won', order: 4, probability: 100, rotDays: 0 },
   { name: 'Closed Lost', order: 5, probability: 0, rotDays: 0 },
 ] as const
+
+/** Domain of the placeholder address a contact gets when their data is erased. */
+export const ERASED_EMAIL_DOMAIN = 'deleted.invalid'
