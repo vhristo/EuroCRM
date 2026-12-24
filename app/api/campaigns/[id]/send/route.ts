@@ -93,7 +93,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       if (totalRecipients === 0) {
         await Campaign.updateOne(lock, { $unset: unlock })
         return NextResponse.json(
-          { error: 'No contacts with email addresses match the recipient filter' },
+          { error: 'No contacts match the recipient filter, or all of them have no email address or are unsubscribed' },
           { status: 422 }
         )
       }
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       const started = await Campaign.updateOne(lock, {
         $set: {
           ...start.$set,
-          stats: { totalRecipients, sent: 0, opened: 0, clicked: 0, failed: 0 },
+          stats: { totalRecipients, sent: 0, opened: 0, clicked: 0, failed: 0, unsubscribed: 0 },
         },
         $unset: { ...start.$unset, ...unlock },
       })

@@ -5,19 +5,22 @@ import Contact from '@/models/Contact'
 import type { IContactDocument } from '@/models/Contact'
 import type { Types } from 'mongoose'
 import { ERASED_EMAIL_DOMAIN } from '@/utils/constants'
+import { getSuppressedHashes, hashEmail } from '@/lib/campaigns/suppression'
 
 // ---------------------------------------------------------------------------
 // Merge tag replacement
 // ---------------------------------------------------------------------------
 
-interface MergeContact {
+export interface MergeContact {
   firstName?: string
   lastName?: string
   email?: string
   company?: string
 }
 
-const MERGE_TAG = /\{\{(firstName|lastName|email|company)\}\}/g
+type MergeValues = MergeContact & { unsubscribeUrl?: string }
+
+const MERGE_TAG = /\{\{(firstName|lastName|email|company|unsubscribeUrl)\}\}/g
 
 const HTML_ESCAPES: Record<string, string> = {
   '&': '&amp;',
@@ -27,22 +30,70 @@ const HTML_ESCAPES: Record<string, string> = {
   "'": '&#39;',
 }
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char])
 }
 
 /**
- * Replaces {{firstName}}, {{lastName}}, {{email}}, {{company}} merge tags in an
- * HTML body. Values are escaped: contact data can originate from a public web
+ * Replaces the merge tags in an HTML body. Values are escaped: contact data can originate from a public web
  * form, so it must never be interpreted as markup.
  */
-export function replaceHtmlMergeTags(html: string, contact: MergeContact): string {
-  return html.replace(MERGE_TAG, (_, key: keyof MergeContact) => escapeHtml(contact[key] ?? ''))
+export function replaceHtmlMergeTags(html: string, contact: MergeValues): string {
+  return html.replace(MERGE_TAG, (_, key: keyof MergeValues) => escapeHtml(contact[key] ?? ''))
 }
 
 /** Same as `replaceHtmlMergeTags`, for plain-text bodies. Not safe for HTML. */
-export function replaceTextMergeTags(text: string, contact: MergeContact): string {
-  return text.replace(MERGE_TAG, (_, key: keyof MergeContact) => contact[key] ?? '')
+export function replaceTextMergeTags(text: string, contact: MergeValues): string {
+  return text.replace(MERGE_TAG, (_, key: keyof MergeValues) => contact[key] ?? '')
+}
+
+// ---------------------------------------------------------------------------
+// Rendering
+// ---------------------------------------------------------------------------
+
+const UNSUBSCRIBE_TAG = '{{unsubscribeUrl}}'
+
+interface CampaignContent {
+  subject: string
+  htmlBody: string
+  textBody?: string
+}
+
+/**
+ * Fills in a campaign for one contact. Every body ends up with an unsubscribe
+ * link: a footer is added unless the author placed {{unsubscribeUrl}}.
+ */
+export function renderCampaign(
+  campaign: CampaignContent,
+  contact: MergeContact,
+  sender: { organizationName: string; unsubscribeUrl: string }
+): CampaignContent {
+  const values: MergeValues = {
+    firstName: contact.firstName,
+    lastName: contact.lastName,
+    email: contact.email,
+    company: contact.company,
+    unsubscribeUrl: sender.unsubscribeUrl,
+  }
+
+  let htmlBody = replaceHtmlMergeTags(campaign.htmlBody, values)
+  if (!campaign.htmlBody.includes(UNSUBSCRIBE_TAG)) {
+    const footer = `<p style="margin:32px 0 0;font:12px/1.5 sans-serif;color:#6b7280;text-align:center">You received this email from ${escapeHtml(sender.organizationName)}. <a href="${escapeHtml(sender.unsubscribeUrl)}" style="color:#6b7280">Unsubscribe</a></p>`
+    // A function, because `$` has a special meaning in a replacement string
+    htmlBody = /<\/body>/i.test(htmlBody)
+      ? htmlBody.replace(/<\/body>/i, (tag) => footer + tag)
+      : htmlBody + footer
+  }
+
+  let textBody: string | undefined
+  if (campaign.textBody) {
+    textBody = replaceTextMergeTags(campaign.textBody, values)
+    if (!campaign.textBody.includes(UNSUBSCRIBE_TAG)) {
+      textBody += `\n\n--\nYou received this email from ${sender.organizationName}.\nUnsubscribe: ${sender.unsubscribeUrl}\n`
+    }
+  }
+
+  return { subject: replaceTextMergeTags(campaign.subject, contact), htmlBody, textBody }
 }
 
 // ---------------------------------------------------------------------------
@@ -57,8 +108,8 @@ interface RecipientFilter {
 
 /**
  * Queries contacts matching the campaign recipient filter (scoped to orgId),
- * creates CampaignRecipient documents for those with an email address, and
- * returns how many were created.
+ * creates CampaignRecipient documents for those with an email address that has
+ * not unsubscribed, and returns how many were created.
  */
 export async function buildRecipientList(
   campaignId: string,
@@ -83,15 +134,18 @@ export async function buildRecipientList(
     contactFilter.country = filter.country
   }
 
-  const contacts = await Contact.find(contactFilter)
-    .select('_id email')
-    .sort({ _id: 1 })
-    .lean<Array<Pick<IContactDocument, 'email'> & { _id: Types.ObjectId }>>()
+  const [contacts, suppressed] = await Promise.all([
+    Contact.find(contactFilter)
+      .select('_id email')
+      .sort({ _id: 1 })
+      .lean<Array<Pick<IContactDocument, 'email'> & { _id: Types.ObjectId }>>(),
+    getSuppressedHashes(orgId),
+  ])
 
   // One email per address, even when several contacts share it
   const contactsByEmail = new Map<string, { _id: Types.ObjectId; email: string }>()
   for (const { _id, email } of contacts) {
-    if (email && !contactsByEmail.has(email.toLowerCase())) {
+    if (email && !contactsByEmail.has(email.toLowerCase()) && !suppressed.has(hashEmail(email))) {
       contactsByEmail.set(email.toLowerCase(), { _id, email })
     }
   }

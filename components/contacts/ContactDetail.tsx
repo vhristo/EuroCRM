@@ -37,6 +37,7 @@ import {
   useCreateDataRequestMutation,
   useLazyDownloadExportQuery,
 } from '@/store/api/gdprApi'
+import { CampaignSubscription } from './CampaignSubscription'
 import { ContactForm } from './ContactForm'
 import ActivityTimeline from '@/components/activities/ActivityTimeline'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -275,6 +276,7 @@ export function ContactDetail({ contact }: ContactDetailProps) {
               label="Currency"
               value={contact.currency}
             />
+            <CampaignSubscription contact={contact} />
           </Box>
         </Grid>
 

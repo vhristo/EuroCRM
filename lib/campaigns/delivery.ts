@@ -1,12 +1,15 @@
 import type { Types } from 'mongoose'
 import { createTransporter, sendEmail } from '@/lib/email'
-import { replaceHtmlMergeTags, replaceTextMergeTags } from '@/lib/campaignProcessor'
+import { renderCampaign, type MergeContact } from '@/lib/campaignProcessor'
 import Campaign, { type ICampaignDocument } from '@/models/Campaign'
 import CampaignRecipient, { type ICampaignRecipientDocument } from '@/models/CampaignRecipient'
 import Contact from '@/models/Contact'
 import EmailConfig from '@/models/EmailConfig'
+import Organization from '@/models/Organization'
 import { ERASED_EMAIL_DOMAIN } from '@/utils/constants'
 import { classifySendError, errorMessage, isAuthError } from './smtpErrors'
+import { getUnsubscribedAt, hashEmail } from './suppression'
+import { createUnsubscribeToken, unsubscribeUrl } from './unsubscribeLink'
 
 /** Recipients handled before another campaign gets a turn. */
 const BATCH_SIZE = 50
@@ -18,13 +21,6 @@ const MAX_CONSECUTIVE_TEMPORARY = 3
 const MINUTE = 60_000
 export const LEASE_MS = 2 * MINUTE
 const HEARTBEAT_MS = 30_000
-
-interface MergeSource {
-  firstName?: string
-  lastName?: string
-  email?: string
-  company?: string
-}
 
 type Lease = { _id: Types.ObjectId; 'delivery.leaseOwner': string }
 
@@ -87,6 +83,11 @@ async function runBatch(campaign: ICampaignDocument, lease: Lease): Promise<Date
       return await handleConnectionFailure(campaign, lease, error)
     }
 
+    const organization = await Organization.findOne({ _id: campaign.organizationId })
+      .select('name')
+      .lean<{ name: string } | null>()
+    const organizationName = organization?.name ?? config.fromName
+
     let consecutiveTemporary = 0
 
     for (let i = 0; i < BATCH_SIZE; i++) {
@@ -99,23 +100,35 @@ async function runBatch(campaign: ICampaignDocument, lease: Lease): Promise<Date
       const contact = await Contact.findOne({
         _id: recipient.contactId,
         organizationId: campaign.organizationId,
-      }).lean<MergeSource | null>()
+      }).lean<MergeContact | null>()
 
       if (!contact || contact.email?.endsWith(`@${ERASED_EMAIL_DOMAIN}`)) {
         await markFailed(campaign, recipient, 'The contact was deleted before the email was sent')
         continue
       }
 
+      // They may have unsubscribed since the recipient list was built.
+      const emailHash = hashEmail(recipient.email)
+      if (await getUnsubscribedAt(campaign.organizationId, emailHash)) {
+        await markFailed(campaign, recipient, 'Unsubscribed before the email was sent')
+        continue
+      }
+
+      const link = unsubscribeUrl(
+        createUnsubscribeToken({
+          organizationId: String(campaign.organizationId),
+          recipientId: String(recipient._id),
+          emailHash,
+        })
+      )
+
       try {
         await sendEmail(
           config,
           {
             to: recipient.email,
-            subject: replaceTextMergeTags(campaign.subject, contact),
-            htmlBody: replaceHtmlMergeTags(campaign.htmlBody, contact),
-            textBody: campaign.textBody
-              ? replaceTextMergeTags(campaign.textBody, contact)
-              : undefined,
+            ...renderCampaign(campaign, contact, { organizationName, unsubscribeUrl: link }),
+            unsubscribeUrl: link,
             trackingId: String(recipient._id),
           },
           transporter

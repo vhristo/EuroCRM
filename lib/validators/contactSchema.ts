@@ -20,5 +20,7 @@ export const CreateContactSchema = z.object({
 
 export const UpdateContactSchema = toUpdateSchema(CreateContactSchema)
 
+export const ContactSubscriptionSchema = z.object({ subscribed: z.boolean() })
+
 export type CreateContactInput = z.infer<typeof CreateContactSchema>
 export type UpdateContactInput = z.infer<typeof UpdateContactSchema>

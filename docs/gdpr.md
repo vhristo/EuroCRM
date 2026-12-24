@@ -43,6 +43,7 @@ The export includes:
 | Section | Contents |
 |---|---|
 | `contact` | Complete contact record (all fields including custom fields) |
+| `campaignEmails` | When the address unsubscribed from campaigns, or `null` |
 | `deals` | All deals linked to the contact via `contactId` |
 | `activities` | All activities linked to the contact via `contactId` |
 | `leads` | All leads that were converted into this contact (`convertedToContactId`) |
@@ -134,6 +135,10 @@ The `contactId` reference is removed from all deals linked to this contact (`$un
 - The `contactId` reference is removed from all activities linked to this contact
 - The `description` field is replaced with `"[Redacted - contact data erased per GDPR request]"`
 - Activity business records are preserved
+
+#### Campaign unsubscribes
+
+If the address unsubscribed from campaigns, that entry is kept so the person is not emailed again if they are re-imported. It holds a hash of the address, not the address itself.
 
 ### Two-step confirmation
 

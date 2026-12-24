@@ -70,6 +70,15 @@ export const contactsApi = baseApi.injectEndpoints({
       ],
     }),
 
+    setContactSubscription: builder.mutation<{ success: true }, { id: string; subscribed: boolean }>({
+      query: ({ id, subscribed }) => ({
+        url: `/contacts/${id}/subscription`,
+        method: 'PUT',
+        body: { subscribed },
+      }),
+      invalidatesTags: (_result, _error, { id }) => [{ type: 'Contact' as const, id }],
+    }),
+
     deleteContact: builder.mutation<{ success: true }, string>({
       query: (id) => ({ url: `/contacts/${id}`, method: 'DELETE' }),
       invalidatesTags: (_result, _error, id) => [
@@ -87,4 +96,5 @@ export const {
   useCreateContactMutation,
   useUpdateContactMutation,
   useDeleteContactMutation,
+  useSetContactSubscriptionMutation,
 } = contactsApi

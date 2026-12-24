@@ -3,7 +3,9 @@ import { requireAuth } from '@/lib/auth'
 import { connectDB } from '@/lib/db'
 import Campaign from '@/models/Campaign'
 import Contact from '@/models/Contact'
-import { replaceHtmlMergeTags, replaceTextMergeTags } from '@/lib/campaignProcessor'
+import Organization from '@/models/Organization'
+import { renderCampaign } from '@/lib/campaignProcessor'
+import { TEST_UNSUBSCRIBE_TOKEN, unsubscribeUrl } from '@/lib/campaigns/unsubscribeLink'
 
 type RouteContext = { params: Promise<{ id: string }> }
 
@@ -46,15 +48,15 @@ export async function POST(req: NextRequest, context: RouteContext) {
           company: 'Acme Corp',
         }
 
-    const previewHtml = replaceHtmlMergeTags(campaign.htmlBody, mergeContact)
-    const previewText = campaign.textBody
-      ? replaceTextMergeTags(campaign.textBody, mergeContact)
-      : undefined
+    const organization = await Organization.findOne({ _id: auth.organizationId })
+      .select('name')
+      .lean<{ name: string } | null>()
 
     return NextResponse.json({
-      subject: replaceTextMergeTags(campaign.subject, mergeContact),
-      htmlBody: previewHtml,
-      textBody: previewText,
+      ...renderCampaign(campaign, mergeContact, {
+        organizationName: organization?.name ?? '',
+        unsubscribeUrl: unsubscribeUrl(TEST_UNSUBSCRIBE_TOKEN),
+      }),
       sampleContact: mergeContact,
     })
   } catch (error: unknown) {
