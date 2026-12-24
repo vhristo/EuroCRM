@@ -18,7 +18,7 @@ import {
   Typography,
 } from '@mui/material'
 import { DeleteForever, Warning } from '@mui/icons-material'
-import { useConfirmErasureMutation } from '@/store/api/gdprApi'
+import { useConfirmErasureMutation, type ConfirmErasureResponse } from '@/store/api/gdprApi'
 
 interface ErasureConfirmDialogProps {
   open: boolean
@@ -26,7 +26,14 @@ interface ErasureConfirmDialogProps {
   contactName: string
   contactEmail: string
   onClose: () => void
-  onSuccess: (anonymizedFields: string[]) => void
+  onSuccess: (result: ConfirmErasureResponse) => void
+}
+
+export function describeErasure({ sameAddressContacts }: ConfirmErasureResponse): string {
+  if (sameAddressContacts === 0) return 'Erasure completed.'
+  return sameAddressContacts === 1
+    ? 'Erasure completed. Another contact has the same email address and was not erased. If it is the same person, erase it too.'
+    : `Erasure completed. ${sameAddressContacts} other contacts have the same email address and were not erased. If they are the same person, erase them too.`
 }
 
 const ANONYMIZED_ITEMS = [
@@ -38,8 +45,12 @@ const ANONYMIZED_ITEMS = [
   'Notes → removed',
   'Tags → cleared',
   'Company, job title, city, country → removed',
-  'Linked deals → contact reference unlinked',
-  'Linked activities → contact reference unlinked, descriptions redacted',
+  'Linked deals → unlinked, name and contact details removed from the text',
+  'Linked activities → unlinked, descriptions removed, name removed from subjects',
+  'Leads with this email address → anonymized',
+  'Sent emails → address, subject, content and IP addresses removed',
+  'Campaign recipient lists → address removed',
+  'Earlier data exports and webhook logs → deleted',
 ]
 
 export function ErasureConfirmDialog({
@@ -64,7 +75,7 @@ export function ErasureConfirmDialog({
     })
 
     if ('data' in result && result.data) {
-      onSuccess(result.data.anonymizedFields)
+      onSuccess(result.data)
       setConfirmText('')
     }
   }
@@ -117,8 +128,9 @@ export function ErasureConfirmDialog({
         </List>
 
         <Alert severity="warning" sx={{ mb: 2 }}>
-          Business records (deals, activities) are preserved for audit purposes
-          but all personal identifiers are removed.
+          Deals and activities are kept as business records. Check their notes
+          for personal details written in other words. Backups and systems
+          connected through webhooks are not cleaned.
         </Alert>
 
         <Typography variant="body2" color="text.secondary" mb={1}>

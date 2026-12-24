@@ -70,7 +70,7 @@ export async function POST(
   )
 
   try {
-    const anonymizedFields = await anonymizeContact(
+    const { anonymizedFields, sameAddressContacts } = await anonymizeContact(
       auth.organizationId,
       String(dataRequest.contactId)
     )
@@ -89,6 +89,7 @@ export async function POST(
     return NextResponse.json({
       success: true,
       anonymizedFields,
+      sameAddressContacts,
       completedAt: new Date().toISOString(),
     })
   } catch (err) {
