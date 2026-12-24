@@ -2,9 +2,8 @@
 //
 //   pnpm verify:ui
 //
-// Requires playwright, which is deliberately not a dependency of this project:
-//
-//   npm i -D playwright && npx playwright install chromium
+// Needs a browser: `pnpm exec playwright install chromium`, or set
+// PLAYWRIGHT_CHANNEL=chrome to use the installed Chrome.
 //
 // Configure with BASE_URL (default http://127.0.0.1:3005) and SHOTS (default
 // /tmp/uishots), where a screenshot of each step is written.
@@ -36,7 +35,7 @@ const chk = (m, got, want) =>
 
 mkdirSync(SHOTS, { recursive: true })
 
-const browser = await chromium.launch()
+const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined })
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } })
 const page = await ctx.newPage()
 const shot = (n) => page.screenshot({ path: `${SHOTS}/${n}.png` })

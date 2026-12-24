@@ -114,8 +114,9 @@ pnpm dev          # Start development server
 pnpm build        # Production build
 pnpm lint         # ESLint
 pnpm type-check   # TypeScript type check
+pnpm test:e2e     # End-to-end tests of the production build (see tests/e2e)
 pnpm verify       # Integration checks against a running app (see scripts/verify)
-pnpm verify:ui    # Browser checks — needs playwright installed separately
+pnpm verify:ui    # Browser checks for the company switcher
 ```
 
 ---
@@ -143,6 +144,7 @@ pnpm verify:ui    # Browser checks — needs playwright installed separately
 
 ### Reference
 - [Authentication and Authorization](./auth.md) — including organization membership and switching
+- [End-to-end tests](../tests/e2e/README.md)
 - [Verification suites](../scripts/verify/README.md)
 - [Database migrations](../scripts/README.md)
 - [GDPR Compliance](./gdpr.md)

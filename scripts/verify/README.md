@@ -1,5 +1,7 @@
 # Verification suites
 
+The tests for campaigns, GDPR and everything else are in [tests/e2e](../../tests/e2e/README.md).
+
 Integration checks for multi-company support and the tenant isolation boundary.
 They run against a live app and a real MongoDB — these are not unit tests, and
 what they guard (cross-company reads, refresh-token rotation, membership
@@ -41,11 +43,11 @@ Every account the suite creates is namespaced with the run id and removed on
 exit, along with any organization left without members. Nothing it touches
 outlives the run.
 
-The browser suite needs playwright, which is deliberately not a dependency of
-this project:
+The browser suite needs a browser. Either download Playwright's, or use the
+Chrome you have with `PLAYWRIGHT_CHANNEL=chrome`:
 
 ```bash
-npm i -D playwright && npx playwright install chromium
+pnpm exec playwright install chromium
 pnpm verify:ui
 ```
 

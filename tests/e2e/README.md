@@ -1,0 +1,55 @@
+# End-to-end tests
+
+These tests run the production build against a real MongoDB, a fake mail server
+and a real browser. GitHub runs them on every pull request
+([ci.yml](../../.github/workflows/ci.yml)).
+
+## Running them
+
+```bash
+docker compose -f docker-compose.dev.yml up -d mongo
+pnpm exec playwright install chromium   # once
+pnpm build
+pnpm test:e2e
+pnpm test:e2e gdpr                      # only files with "gdpr" in their name
+```
+
+The tests use the last build, so run `pnpm build` again after changing the app.
+
+| Variable | Purpose |
+|---|---|
+| `TEST_MONGODB_URI` | The MongoDB server to use. Default: the one from `docker-compose.dev.yml`. |
+| `PLAYWRIGHT_CHANNEL` | `chrome` uses your installed Chrome, so you can skip the Chromium download. |
+
+Each test file creates a database named `e2e_…` and drops it at the end. Your
+development data is not touched. If you interrupt a run, its databases stay
+behind and can be deleted.
+
+App logs and screenshots are in `test-results/`. On GitHub, a failed run has them
+attached as an artifact.
+
+## What is covered
+
+| File | What it checks |
+|---|---|
+| `campaign-delivery` | Everyone gets each email once; pausing, retries and mail server errors |
+| `campaign-recovery` | Crashes while sending, two app servers at once, MongoDB starting late |
+| `email-tracking` | Opens and clicks |
+| `unsubscribe` | Links, one-click headers, resubscribing |
+| `gdpr` | The export is complete, and nothing personal is left after an erasure |
+| `records` | Updates, custom fields, workflows, web forms, access without a login |
+| `pages` | Every page opens without errors; the pipeline board, forms and previews |
+
+Separation between companies is checked by [scripts/verify](../../scripts/verify/README.md).
+
+## Adding tests
+
+- **A new feature that stores personal data:** also store some in the setup of
+  `gdpr.test.mjs`. The tests then fail until the export and the erasure cover it.
+- **A new page:** add it to the list in `pages.test.mjs`.
+- Give each test its own company with `createCompany()`, so tests don't affect
+  each other.
+- Wait for a result with `waitUntil()`, not for a fixed time. The exception is
+  checking that something does *not* happen.
+- `startMailServer()` can refuse, delay or drop emails. The options are described
+  in `support/smtp.mjs`.
