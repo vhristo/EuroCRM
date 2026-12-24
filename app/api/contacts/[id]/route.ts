@@ -5,6 +5,8 @@ import { connectDB } from '@/lib/db'
 import { UpdateContactSchema } from '@/lib/validators/contactSchema'
 import { resolveCustomFields, customFieldSetPaths } from '@/lib/customFields'
 import Contact from '@/models/Contact'
+import { serializeContact } from '@/lib/v1/handlers'
+import { fireWebhooks } from '@/lib/webhooks'
 
 type RouteContext = { params: Promise<{ id: string }> }
 
@@ -78,6 +80,8 @@ export async function PUT(req: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Contact not found' }, { status: 404 })
     }
 
+    void fireWebhooks(auth.organizationId, 'contact.updated', serializeContact(updated))
+
     return NextResponse.json({
       ...updated,
       id: String(updated._id),
@@ -106,6 +110,8 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
     if (!deleted) {
       return NextResponse.json({ error: 'Contact not found' }, { status: 404 })
     }
+
+    void fireWebhooks(auth.organizationId, 'contact.deleted', { id })
 
     return NextResponse.json({ success: true })
   } catch (error: unknown) {

@@ -1,3 +1,10 @@
+import {
+  serializeActivity,
+  serializeContact,
+  serializeDeal,
+  serializeLead,
+} from '@/lib/v1/handlers'
+import { dealUpdateEvent, fireWebhooks } from '@/lib/webhooks'
 import type { IWorkflowAction, WorkflowTrigger } from '@/types/workflow'
 import { replaceTemplateVars } from './templateReplacer'
 import { isUpdatableField, type WorkflowEntityName } from './updatableFields'
@@ -90,7 +97,7 @@ async function executeCreateActivity(
     return { success: false, error: 'create_activity: could not resolve ownerId' }
   }
 
-  await Activity.create({
+  const activity = await Activity.create({
     organizationId: new mongoose.Types.ObjectId(context.organizationId),
     type: activityType,
     subject: replaceTemplateVars(subject, entity),
@@ -100,6 +107,7 @@ async function executeCreateActivity(
     contactId: contactId ? new mongoose.Types.ObjectId(contactId) : undefined,
     ownerId: new mongoose.Types.ObjectId(resolvedOwnerId),
   })
+  void fireWebhooks(context.organizationId, 'activity.created', serializeActivity(activity.toObject()))
 
   return { success: true }
 }
@@ -110,7 +118,6 @@ async function executeUpdateField(
   context: ActionContext
 ): Promise<ActionResult> {
   const { connectDB } = await import('@/lib/db')
-  const { default: mongoose } = await import('mongoose')
 
   await connectDB()
 
@@ -139,19 +146,12 @@ async function executeUpdateField(
     }
   }
 
-  const ModelMap = await getModelMap()
-  const model = ModelMap[entityName]
-
   const resolvedValue =
     typeof value === 'string' ? replaceTemplateVars(value, entity) : value
 
-  await model.findOneAndUpdate(
-    {
-      _id: new mongoose.Types.ObjectId(entityId),
-      organizationId: new mongoose.Types.ObjectId(context.organizationId),
-    },
-    { $set: { [field]: resolvedValue } }
-  )
+  await updateRecord(entityName, entityId, context.organizationId, {
+    $set: { [field]: resolvedValue },
+  })
 
   return { success: true }
 }
@@ -176,20 +176,14 @@ async function executeAssignOwner(
     return { success: false, error: 'assign_owner: entity has no id' }
   }
 
-  const ModelMap = await getModelMap()
-  const model = resolveModel(ModelMap, entity)
-
-  if (!model) {
+  const entityName = resolveEntityName(entity)
+  if (!entityName) {
     return { success: false, error: 'assign_owner: could not determine entity model' }
   }
 
-  await model.findOneAndUpdate(
-    {
-      _id: new mongoose.Types.ObjectId(entityId),
-      organizationId: new mongoose.Types.ObjectId(context.organizationId),
-    },
-    { $set: { ownerId: new mongoose.Types.ObjectId(ownerId) } }
-  )
+  await updateRecord(entityName, entityId, context.organizationId, {
+    $set: { ownerId: new mongoose.Types.ObjectId(ownerId) },
+  })
 
   return { success: true }
 }
@@ -200,7 +194,6 @@ async function executeAddTag(
   context: ActionContext
 ): Promise<ActionResult> {
   const { connectDB } = await import('@/lib/db')
-  const { default: mongoose } = await import('mongoose')
 
   await connectDB()
 
@@ -217,20 +210,12 @@ async function executeAddTag(
   const resolvedTag = replaceTemplateVars(tag, entity)
 
   // Only contacts and leads have a tags field
-  const ModelMap = await getModelMap()
-  const model = resolveTaggableModel(ModelMap, entity)
-
-  if (!model) {
+  const entityName = resolveEntityName(entity)
+  if (entityName !== 'Contact' && entityName !== 'Lead') {
     return { success: false, error: 'add_tag: entity type does not support tags' }
   }
 
-  await model.findOneAndUpdate(
-    {
-      _id: new mongoose.Types.ObjectId(entityId),
-      organizationId: new mongoose.Types.ObjectId(context.organizationId),
-    },
-    { $addToSet: { tags: resolvedTag } }
-  )
+  await updateRecord(entityName, entityId, context.organizationId, { $addToSet: { tags: resolvedTag } })
 
   return { success: true }
 }
@@ -276,8 +261,31 @@ async function executeSendWebhook(
 type MongooseModel = {
   findOneAndUpdate: (
     filter: Record<string, unknown>,
-    update: Record<string, unknown>
-  ) => Promise<unknown>
+    update: Record<string, unknown>,
+    options: { returnDocument: 'after' }
+  ) => { lean: () => Promise<Record<string, unknown> | null> }
+}
+
+/** Changes the record of an automation and tells the webhooks about it. */
+async function updateRecord(
+  entityName: WorkflowEntityName,
+  id: string,
+  organizationId: string,
+  update: { $set?: Record<string, unknown>; $addToSet?: Record<string, unknown> }
+): Promise<void> {
+  const model = (await getModelMap())[entityName]
+  const record = await model
+    .findOneAndUpdate({ _id: id, organizationId }, update, { returnDocument: 'after' })
+    .lean()
+  if (!record) return
+
+  if (entityName === 'Deal') {
+    void fireWebhooks(organizationId, dealUpdateEvent(update.$set?.status), serializeDeal(record))
+  } else if (entityName === 'Contact') {
+    void fireWebhooks(organizationId, 'contact.updated', serializeContact(record))
+  } else if (entityName === 'Lead') {
+    void fireWebhooks(organizationId, 'lead.updated', serializeLead(record))
+  }
 }
 
 async function getModelMap(): Promise<Record<WorkflowEntityName, MongooseModel>> {
@@ -308,22 +316,5 @@ function resolveEntityName(entity: Record<string, unknown>): WorkflowEntityName 
   if ('firstName' in entity && 'lastName' in entity) return 'Contact'
   if ('source' in entity && 'name' in entity) return 'Lead'
   if ('done' in entity && 'subject' in entity) return 'Activity'
-  return null
-}
-
-function resolveModel(
-  ModelMap: Record<WorkflowEntityName, MongooseModel>,
-  entity: Record<string, unknown>
-): MongooseModel | null {
-  const entityName = resolveEntityName(entity)
-  return entityName ? ModelMap[entityName] : null
-}
-
-function resolveTaggableModel(
-  ModelMap: Record<WorkflowEntityName, MongooseModel>,
-  entity: Record<string, unknown>
-): MongooseModel | null {
-  if ('firstName' in entity && 'lastName' in entity) return ModelMap.Contact
-  if ('source' in entity && 'name' in entity) return ModelMap.Lead
   return null
 }

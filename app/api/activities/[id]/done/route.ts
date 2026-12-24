@@ -3,6 +3,8 @@ import { connectDB } from '@/lib/db'
 import { requireAuth, unauthorizedResponse } from '@/lib/auth'
 import Activity from '@/models/Activity'
 import { evaluateWorkflows } from '@/lib/workflows/engine'
+import { serializeActivity } from '@/lib/v1/handlers'
+import { fireWebhooks } from '@/lib/webhooks'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -37,13 +39,18 @@ export async function PUT(req: NextRequest, context: RouteContext) {
     { returnDocument: 'after' }
   ).lean()
 
-  // Fire-and-forget: trigger workflow only when activity is marked done (not undone)
+  // Fire-and-forget: only when activity is marked done (not undone)
   if (newDone && updated) {
     const activityEntity = updated as Record<string, unknown>
     evaluateWorkflows(auth.organizationId, 'activity_completed', {
       ...activityEntity,
       id: String(activityEntity._id),
     }).catch(console.error)
+    void fireWebhooks(
+      auth.organizationId,
+      'activity.completed',
+      serializeActivity(activityEntity)
+    )
   }
 
   return NextResponse.json(updated)

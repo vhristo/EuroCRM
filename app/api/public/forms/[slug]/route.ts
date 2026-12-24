@@ -7,6 +7,8 @@ import type { IWebFormDocument } from '@/models/WebForm'
 import Lead from '@/models/Lead'
 import Membership from '@/models/Membership'
 import { evaluateWorkflows } from '@/lib/workflows/engine'
+import { serializeLead } from '@/lib/v1/handlers'
+import { fireWebhooks } from '@/lib/webhooks'
 import type { IWebFormField } from '@/types/webForm'
 
 const CORS_HEADERS = {
@@ -160,6 +162,11 @@ export async function POST(req: NextRequest, context: RouteContext) {
     form: { id: String(doc._id), name: doc.name, slug: doc.slug },
     answers: data,
   }).catch(console.error)
+  void fireWebhooks(
+    organizationId,
+    'lead.created',
+    serializeLead(lead.toObject({ flattenMaps: true }))
+  )
 
   return NextResponse.json(
     { success: true, message: doc.successMessage },

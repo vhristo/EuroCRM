@@ -6,6 +6,8 @@ import Deal from '@/models/Deal'
 import { CreateDealSchema } from '@/lib/validators/dealSchema'
 import { PAGINATION } from '@/utils/constants'
 import { evaluateWorkflows } from '@/lib/workflows/engine'
+import { serializeDeal } from '@/lib/v1/handlers'
+import { fireWebhooks } from '@/lib/webhooks'
 
 export async function GET(req: NextRequest) {
   const auth = await requireAuth(req)
@@ -97,6 +99,7 @@ export async function POST(req: NextRequest) {
 
   // Fire-and-forget: workflow errors must not block the response
   evaluateWorkflows(auth.organizationId, 'deal_created', serializedDeal).catch(console.error)
+  void fireWebhooks(auth.organizationId, 'deal.created', serializeDeal(obj))
 
   return NextResponse.json(serializedDeal, { status: 201 })
 }

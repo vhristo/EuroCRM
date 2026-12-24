@@ -3,6 +3,8 @@ import { connectDB } from '@/lib/db'
 import { requireAuth, unauthorizedResponse } from '@/lib/auth'
 import { UpdateLeadSchema } from '@/lib/validators/leadSchema'
 import Lead from '@/models/Lead'
+import { serializeLead } from '@/lib/v1/handlers'
+import { fireWebhooks } from '@/lib/webhooks'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -43,11 +45,13 @@ export async function PUT(req: NextRequest, context: RouteContext) {
     { _id: id, organizationId: auth.organizationId },
     { $set: parsed.data },
     { returnDocument: 'after' }
-  ).lean()
+  ).lean<Record<string, unknown> | null>()
 
   if (!lead) {
     return NextResponse.json({ error: 'Lead not found' }, { status: 404 })
   }
+
+  void fireWebhooks(auth.organizationId, 'lead.updated', serializeLead(lead))
 
   return NextResponse.json(lead)
 }
@@ -67,6 +71,8 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
   if (result.deletedCount === 0) {
     return NextResponse.json({ error: 'Lead not found' }, { status: 404 })
   }
+
+  void fireWebhooks(auth.organizationId, 'lead.deleted', { id })
 
   return NextResponse.json({ success: true })
 }

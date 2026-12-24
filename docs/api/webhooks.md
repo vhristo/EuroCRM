@@ -15,23 +15,29 @@ Webhooks deliver real-time notifications to your server when events occur in Eur
 
 ## Available Events
 
+Events fire for changes made in the app, through the [REST API](./rest-api.md), by web forms and by [automations](../features/automations.md). The payload is the same in all cases.
+
 | Event | Fires when... |
 |---|---|
 | `contact.created` | A new contact is created |
 | `contact.updated` | A contact's fields are updated |
 | `contact.deleted` | A contact is deleted |
 | `deal.created` | A new deal is created |
-| `deal.updated` | A deal's fields are updated |
-| `deal.won` | A deal is marked as won |
-| `deal.lost` | A deal is marked as lost |
+| `deal.updated` | A deal's fields are updated, or it moves to another stage |
+| `deal.won` | A deal is marked as won. Fires instead of `deal.updated` |
+| `deal.lost` | A deal is marked as lost. Fires instead of `deal.updated` |
 | `deal.deleted` | A deal is deleted |
-| `lead.created` | A new lead is created |
+| `lead.created` | A new lead is created, also by a web form |
 | `lead.updated` | A lead's fields are updated |
-| `lead.converted` | A lead is converted to a contact and deal |
+| `lead.converted` | A lead is converted to a contact and deal. `contact.created` and `deal.created` fire as well |
 | `lead.deleted` | A lead is deleted |
 | `activity.created` | A new activity is created |
 | `activity.completed` | An activity is marked as done |
 | `activity.deleted` | An activity is deleted |
+
+- There is no event for editing an activity, or for marking it as not done again.
+- A GDPR erasure fires no events. Erase the person in connected systems separately.
+- Events can arrive in a different order than they happened. Compare `updatedAt` to find the latest state of a record.
 
 ---
 
@@ -107,7 +113,7 @@ Every webhook delivery is a POST request with `Content-Type: application/json` a
 |---|---|
 | `event` | The event name (e.g., `deal.won`) |
 | `organizationId` | Your organization's ID |
-| `data` | The full entity object that triggered the event |
+| `data` | The full entity object that triggered the event. For `*.deleted` events only its `id` |
 | `timestamp` | ISO 8601 datetime of the event |
 
 ---

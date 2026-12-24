@@ -38,6 +38,7 @@ attached as an artifact.
 | `automations` | Emails sent by automations, automatic replies to web forms and their limits |
 | `email-tracking` | Opens and clicks, and that made-up links do not redirect |
 | `unsubscribe` | Links, one-click headers, resubscribing |
+| `webhooks` | Events for changes in the app, by web forms and by automations; signatures and failures |
 | `gdpr` | The export is complete, and nothing personal is left after an erasure |
 | `records` | Updates, custom fields, workflows, web forms, access without a login |
 | `sessions` | A password change signs out every other session |

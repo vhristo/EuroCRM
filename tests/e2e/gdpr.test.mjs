@@ -18,6 +18,10 @@ import { waitUntil } from './support/wait.mjs'
 const EMAIL = 'zelda.quux@person.example'
 const OLD_EMAIL = 'zelda.old@person.example'
 const COLLEAGUE = 'colleague@acme.example'
+const WEBHOOK_EVENTS = [
+  'contact.created', 'contact.updated', 'deal.created', 'deal.updated',
+  'lead.created', 'activity.created',
+]
 const PHONE = '+49 151 5550001'
 const IP = '10.9.8.7'
 const PERSONAL = [
@@ -102,7 +106,7 @@ describe('a person known to every part of the app', () => {
     await new Promise((resolve) => receiver.listen(0, '127.0.0.1', resolve))
     receiver.unref()
     await company.create('/api/settings/webhooks', {
-      url: `http://127.0.0.1:${receiver.address().port}/`, events: ['lead.created'],
+      url: `http://127.0.0.1:${receiver.address().port}/`, events: WEBHOOK_EVENTS,
     })
     const apiKey = await company.create('/api/settings/api-keys', {
       name: 'test', permissions: ['leads:write'],
@@ -114,6 +118,14 @@ describe('a person known to every part of the app', () => {
     assert.equal(viaApi.status, 201, JSON.stringify(viaApi.body))
     await waitUntil('the webhook delivery is logged', () =>
       db.collection('webhookdeliveries').findOne({ organizationId: company.organizationId })
+    )
+
+    await company.api('PUT', `/api/contacts/${contactId}`, { phone: PHONE })
+    await company.api('PUT', `/api/deals/${dealId}`, { probability: 20 })
+    await waitUntil('changes in the app are logged too', async () =>
+      (await db.collection('webhookdeliveries').distinct('event', {
+        organizationId: company.organizationId,
+      })).length === 3
     )
 
     // Emails: one linked to the contact and tracked, one only by address

@@ -2,6 +2,7 @@ import crypto from 'crypto'
 import { connectDB } from '@/lib/db'
 import Webhook from '@/models/Webhook'
 import WebhookDelivery from '@/models/WebhookDelivery'
+import type { WebhookEvent } from '@/types/webhook'
 
 const MAX_FAILURES = 10
 const DELIVERY_TIMEOUT_MS = 10_000
@@ -14,6 +15,13 @@ export function signWebhookPayload(payload: string, secret: string): string {
   const hmac = crypto.createHmac('sha256', secret)
   hmac.update(payload)
   return `sha256=${hmac.digest('hex')}`
+}
+
+/** Winning or losing a deal has its own event, which replaces `deal.updated`. */
+export function dealUpdateEvent(newStatus: unknown): WebhookEvent {
+  if (newStatus === 'won') return 'deal.won'
+  if (newStatus === 'lost') return 'deal.lost'
+  return 'deal.updated'
 }
 
 /**

@@ -3,6 +3,8 @@ import { connectDB } from '@/lib/db'
 import { requireAuth, unauthorizedResponse } from '@/lib/auth'
 import { CreateActivitySchema } from '@/lib/validators/activitySchema'
 import Activity from '@/models/Activity'
+import { serializeActivity } from '@/lib/v1/handlers'
+import { fireWebhooks } from '@/lib/webhooks'
 import { PAGINATION } from '@/utils/constants'
 
 export async function GET(req: NextRequest) {
@@ -69,6 +71,8 @@ export async function POST(req: NextRequest) {
     createdAt: (obj.createdAt as Date).toISOString(),
     updatedAt: (obj.updatedAt as Date).toISOString(),
   }
+
+  void fireWebhooks(auth.organizationId, 'activity.created', serializeActivity(obj))
 
   return NextResponse.json(serializedActivity, { status: 201 })
 }
