@@ -1,5 +1,6 @@
 import { PassThrough } from 'stream'
 import nodemailer, { type SentMessageInfo, type Transporter } from 'nodemailer'
+import { rewriteLinks } from '@/lib/clickLinks'
 import { decrypt } from '@/lib/encryption'
 import type { IEmailConfigDocument } from '@/models/EmailConfig'
 
@@ -123,27 +124,4 @@ export function injectTrackingPixel(html: string, trackingId: string): string {
     return html.replace(/<\/body>/i, `${pixel}</body>`)
   }
   return html + pixel
-}
-
-/** `&` is written `&amp;` in an HTML attribute; the redirect needs the real URL. */
-function decodeAmpersands(attributeValue: string): string {
-  return attributeValue.replace(/&(amp|#38|#x26);/gi, '&')
-}
-
-/**
- * Rewrites all <a href="..."> links to go through the click tracker.
- * Pattern: /api/email/track/click?tid=<trackingId>&url=<encodedUrl>
- */
-export function rewriteLinks(html: string, trackingId: string): string {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'
-
-  return html.replace(/<a\s+([^>]*?)href=["']([^"']+)["']/gi, (match, attrs: string, url: string) => {
-    // Only web links can be redirected to; leaves mailto:, tel:, #anchors etc.
-    if (!/^https?:\/\//i.test(url) || url.includes('/api/email/track/')) return match
-    // Unsubscribing is not interest in the campaign, and must not depend on the tracker
-    if (url.startsWith(`${appUrl}/api/public/unsubscribe/`)) return match
-
-    const trackUrl = `${appUrl}/api/email/track/click?tid=${encodeURIComponent(trackingId)}&amp;url=${encodeURIComponent(decodeAmpersands(url))}`
-    return `<a ${attrs}href="${trackUrl}"`
-  })
 }
