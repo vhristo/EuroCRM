@@ -3,6 +3,7 @@ import { requireApiKey, apiKeyHasPermission } from '@/lib/apiKeyAuth'
 import { connectDB } from '@/lib/db'
 import { UpdateContactSchema } from '@/lib/validators/contactSchema'
 import { serializeContact } from '@/lib/v1/handlers'
+import { resolveCustomFields, customFieldSetPaths } from '@/lib/customFields'
 import Contact from '@/models/Contact'
 import { fireWebhooks } from '@/lib/webhooks'
 
@@ -54,9 +55,19 @@ export async function PUT(req: NextRequest, context: RouteContext) {
   try {
     await connectDB()
 
+    const { customFields, ...contactData } = parsed.data
+    const customFieldResult = await resolveCustomFields(
+      auth.organizationId,
+      'contacts',
+      customFields
+    )
+    if (!customFieldResult.ok) {
+      return NextResponse.json({ error: customFieldResult.error }, { status: 400 })
+    }
+
     const updated = await Contact.findOneAndUpdate(
       { _id: id, organizationId: auth.organizationId },
-      { $set: parsed.data },
+      { $set: { ...contactData, ...customFieldSetPaths(customFieldResult.values) } },
       { new: true, runValidators: true }
     ).lean<Record<string, unknown>>()
 

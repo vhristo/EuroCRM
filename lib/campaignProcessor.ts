@@ -18,16 +18,32 @@ interface MergeContact {
   company?: string
 }
 
+const MERGE_TAG = /\{\{(firstName|lastName|email|company)\}\}/g
+
+const HTML_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char])
+}
+
 /**
- * Replaces {{firstName}}, {{lastName}}, {{email}}, {{company}} merge tags
- * with actual contact values. Falls back to empty string when undefined.
+ * Replaces {{firstName}}, {{lastName}}, {{email}}, {{company}} merge tags in an
+ * HTML body. Values are escaped: contact data can originate from a public web
+ * form, so it must never be interpreted as markup.
  */
-export function replaceMergeTags(html: string, contact: MergeContact): string {
-  return html
-    .replace(/\{\{firstName\}\}/g, contact.firstName ?? '')
-    .replace(/\{\{lastName\}\}/g, contact.lastName ?? '')
-    .replace(/\{\{email\}\}/g, contact.email ?? '')
-    .replace(/\{\{company\}\}/g, contact.company ?? '')
+export function replaceHtmlMergeTags(html: string, contact: MergeContact): string {
+  return html.replace(MERGE_TAG, (_, key: keyof MergeContact) => escapeHtml(contact[key] ?? ''))
+}
+
+/** Same as `replaceHtmlMergeTags`, for plain-text bodies. Not safe for HTML. */
+export function replaceTextMergeTags(text: string, contact: MergeContact): string {
+  return text.replace(MERGE_TAG, (_, key: keyof MergeContact) => contact[key] ?? '')
 }
 
 // ---------------------------------------------------------------------------
@@ -102,9 +118,9 @@ export async function processCampaignBatch(
         }
       : { email: recipient.email }
 
-    const personalizedHtml = replaceMergeTags(campaign.htmlBody, mergeContact)
+    const personalizedHtml = replaceHtmlMergeTags(campaign.htmlBody, mergeContact)
     const personalizedText = campaign.textBody
-      ? replaceMergeTags(campaign.textBody, mergeContact)
+      ? replaceTextMergeTags(campaign.textBody, mergeContact)
       : undefined
 
     try {

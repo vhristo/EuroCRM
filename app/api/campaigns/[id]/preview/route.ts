@@ -3,7 +3,7 @@ import { requireAuth } from '@/lib/auth'
 import { connectDB } from '@/lib/db'
 import Campaign from '@/models/Campaign'
 import Contact from '@/models/Contact'
-import { replaceMergeTags } from '@/lib/campaignProcessor'
+import { replaceHtmlMergeTags, replaceTextMergeTags } from '@/lib/campaignProcessor'
 
 type RouteContext = { params: Promise<{ id: string }> }
 
@@ -46,9 +46,9 @@ export async function POST(req: NextRequest, context: RouteContext) {
           company: 'Acme Corp',
         }
 
-    const previewHtml = replaceMergeTags(campaign.htmlBody, mergeContact)
+    const previewHtml = replaceHtmlMergeTags(campaign.htmlBody, mergeContact)
     const previewText = campaign.textBody
-      ? replaceMergeTags(campaign.textBody, mergeContact)
+      ? replaceTextMergeTags(campaign.textBody, mergeContact)
       : undefined
 
     return NextResponse.json({

@@ -132,8 +132,17 @@ Sets a field on the triggering entity.
 
 | Config Field | Type | Required | Description |
 |---|---|---|---|
-| `field` | string | Yes | Field name to update |
+| `field` | string | Yes | Field name to update (see below) |
 | `value` | unknown | No | New value (supports template variables if string) |
+
+Only these fields can be updated; anything else is rejected when the workflow is saved and again when it runs. The list lives in `lib/workflows/updatableFields.ts`.
+
+| Entity | Fields |
+|---|---|
+| Deal | `title`, `value`, `currency`, `stage`, `status`, `probability`, `expectedCloseDate`, `lostReason`, `notes`, `customFields.<name>` |
+| Contact | `firstName`, `lastName`, `email`, `phone`, `company`, `jobTitle`, `country`, `city`, `address`, `currency`, `tags`, `notes`, `customFields.<name>` |
+| Lead | `name`, `email`, `phone`, `company`, `source`, `status`, `notes`, `customFields.<name>` |
+| Activity | `type`, `subject`, `description`, `dueDate` |
 
 ### `assign_owner`
 

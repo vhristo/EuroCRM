@@ -21,6 +21,8 @@ export const CreateDealSchema = z.object({
       message: 'expectedCloseDate must be a valid date string',
     }),
   notes: z.string().optional(),
+  // Checked against the organization's definitions in lib/customFields.ts
+  customFields: z.record(z.unknown()).optional(),
 })
 
 export type CreateDealInput = z.infer<typeof CreateDealSchema>

@@ -13,6 +13,8 @@ export const CreateContactSchema = z.object({
   currency: z.string().length(3).default('EUR'),
   tags: z.array(z.string().max(50)).max(20).default([]),
   notes: z.string().max(5000).optional().or(z.literal('')),
+  // Checked against the organization's definitions in lib/customFields.ts
+  customFields: z.record(z.unknown()).optional(),
 })
 
 export const UpdateContactSchema = CreateContactSchema.partial()

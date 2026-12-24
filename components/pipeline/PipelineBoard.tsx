@@ -4,7 +4,7 @@ import { useCallback, useEffect } from 'react'
 import { DragDropContext, DropResult } from '@hello-pangea/dnd'
 import { Box, CircularProgress, Typography, Alert } from '@mui/material'
 import { useGetPipelinesQuery } from '@/store/api/pipelineApi'
-import { useGetDealsQuery, useMoveDealStageMutation, useCheckRottingMutation } from '@/store/api/dealsApi'
+import { useGetBoardDealsQuery, useMoveDealStageMutation, useCheckRottingMutation } from '@/store/api/dealsApi'
 import type { IDeal } from '@/types/deal'
 import PipelineColumn from './PipelineColumn'
 
@@ -20,13 +20,10 @@ export default function PipelineBoard({ pipelineId, onDealClick }: PipelineBoard
     : pipelines?.[0]
 
   const {
-    data: dealsData,
+    data: deals = [],
     isLoading: dealsLoading,
     isError: dealsError,
-  } = useGetDealsQuery(
-    activePipeline ? { pipelineId: activePipeline.id, status: 'open' } : undefined,
-    { skip: !activePipeline }
-  )
+  } = useGetBoardDealsQuery(activePipeline?.id ?? '', { skip: !activePipeline })
 
   const [moveDealStage] = useMoveDealStageMutation()
   const [checkRotting] = useCheckRottingMutation()
@@ -79,8 +76,6 @@ export default function PipelineBoard({ pipelineId, onDealClick }: PipelineBoard
       </Alert>
     )
   }
-
-  const deals = dealsData?.items ?? []
 
   // Group deals by stage id
   const dealsByStage: Record<string, IDeal[]> = {}

@@ -114,7 +114,7 @@ The production setup includes nginx as a reverse proxy.
 
 ### Setup
 
-1. Set all environment variables (see above). **Do not use default/example values for secrets in production.**
+1. Set all environment variables (see above). **Do not use default/example values for secrets in production.** Compose refuses to start until `MONGO_PASS` and `ENCRYPTION_KEY` are set.
 
 2. Build and start:
 
@@ -127,7 +127,7 @@ The production setup includes nginx as a reverse proxy.
 | Service | Container | Port | Description |
 |---|---|---|---|
 | `app` | `eurocrm-app` | 3000 (internal) | Next.js production build |
-| `mongo` | `eurocrm-mongo` | 27017 | MongoDB 7 |
+| `mongo` | `eurocrm-mongo` | 27017 (internal only) | MongoDB 7 |
 | `nginx` | `eurocrm-nginx` | 80 | Nginx reverse proxy |
 
 Traffic flows: browser → nginx:80 → app:3000

@@ -95,9 +95,9 @@ When saving an entity with custom field values, the `validateCustomFieldValues` 
 | `select` | Must be one of the field's allowed options |
 | `multiselect` | Must be an array; all items must be in the field's allowed options |
 | `checkbox` | Must be a boolean |
-| `text`, `phone` | No additional format validation |
+| `text`, `phone` | Must be a string of at most 5000 characters |
 
-Required fields produce an error if their value is empty, null, or undefined.
+Required fields produce an error if their value is empty, null, or undefined. The API validates only the custom fields a request includes, ignores names with no definition, and leaves fields an update does not mention unchanged.
 
 ---
 

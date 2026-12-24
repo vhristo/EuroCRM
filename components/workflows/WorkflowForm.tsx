@@ -73,6 +73,15 @@ export default function WorkflowForm({
   const actions = watch('actions')
   const trigger = watch('trigger')
 
+  const actionErrors: Record<number, string> = {}
+  actions.forEach((_, index) => {
+    // react-hook-form types `config` errors as a record of unknown-valued keys
+    const fieldError: unknown = errors.actions?.[index]?.config?.field
+    if (fieldError && typeof fieldError === 'object' && 'message' in fieldError) {
+      actionErrors[index] = String(fieldError.message)
+    }
+  })
+
   return (
     <Box
       component="form"
@@ -156,13 +165,14 @@ export default function WorkflowForm({
       <ActionBuilder
         actions={actions}
         onChange={(updated) => setValue('actions', updated, { shouldValidate: true })}
+        errors={actionErrors}
       />
 
       {errors.actions && (
         <Typography variant="caption" color="error">
           {typeof errors.actions === 'object' && 'message' in errors.actions
             ? String(errors.actions.message)
-            : 'At least one action is required'}
+            : 'Check the highlighted actions'}
         </Typography>
       )}
 

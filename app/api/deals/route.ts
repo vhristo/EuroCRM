@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/db'
 import { requireAuth } from '@/lib/auth'
+import { resolveCustomFields } from '@/lib/customFields'
 import Deal from '@/models/Deal'
 import { CreateDealSchema } from '@/lib/validators/dealSchema'
 import { PAGINATION } from '@/utils/constants'
@@ -37,7 +38,7 @@ export async function GET(req: NextRequest) {
   if (search) filter.title = { $regex: search, $options: 'i' }
 
   const [items, total] = await Promise.all([
-    Deal.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+    Deal.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).lean(),
     Deal.countDocuments(filter),
   ])
 
@@ -64,17 +65,27 @@ export async function POST(req: NextRequest) {
 
   await connectDB()
 
-  const { expectedCloseDate, ...rest } = parsed.data
+  const { expectedCloseDate, customFields, ...rest } = parsed.data
+
+  const customFieldResult = await resolveCustomFields(
+    auth.organizationId,
+    'deals',
+    customFields
+  )
+  if (!customFieldResult.ok) {
+    return NextResponse.json({ error: customFieldResult.error }, { status: 400 })
+  }
 
   const deal = await Deal.create({
     ...rest,
+    customFields: customFieldResult.values,
     organizationId: auth.organizationId,
     ownerId: auth.userId,
     stageEnteredAt: new Date(),
     expectedCloseDate: expectedCloseDate ? new Date(expectedCloseDate) : undefined,
   })
 
-  const obj = deal.toObject()
+  const obj = deal.toObject({ flattenMaps: true })
   const serializedDeal: Record<string, unknown> = {
     ...obj,
     id: obj._id.toString(),

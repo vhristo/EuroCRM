@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/db'
 import { requireAuth } from '@/lib/auth'
+import { resolveCustomFields, customFieldSetPaths } from '@/lib/customFields'
 import Deal from '@/models/Deal'
 import { UpdateDealSchema } from '@/lib/validators/dealSchema'
 import { evaluateWorkflows } from '@/lib/workflows/engine'
@@ -55,9 +56,21 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
 
   await connectDB()
 
-  const { expectedCloseDate, status, ...rest } = parsed.data
+  const { expectedCloseDate, status, customFields, ...rest } = parsed.data
 
-  const updateData: Record<string, unknown> = { ...rest }
+  const customFieldResult = await resolveCustomFields(
+    auth.organizationId,
+    'deals',
+    customFields
+  )
+  if (!customFieldResult.ok) {
+    return NextResponse.json({ error: customFieldResult.error }, { status: 400 })
+  }
+
+  const updateData: Record<string, unknown> = {
+    ...rest,
+    ...customFieldSetPaths(customFieldResult.values),
+  }
 
   if (expectedCloseDate !== undefined) {
     updateData.expectedCloseDate = expectedCloseDate ? new Date(expectedCloseDate) : undefined
