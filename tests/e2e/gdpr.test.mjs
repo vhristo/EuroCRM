@@ -17,6 +17,7 @@ import { waitUntil } from './support/wait.mjs'
 
 const EMAIL = 'zelda.quux@person.example'
 const OLD_EMAIL = 'zelda.old@person.example'
+const COLLEAGUE = 'colleague@acme.example'
 const PHONE = '+49 151 5550001'
 const IP = '10.9.8.7'
 const PERSONAL = [
@@ -121,6 +122,30 @@ describe('a person known to every part of the app', () => {
       htmlBody: '<a href="https://shop.example/?u=zelda">secretbody</a>',
     }))
     await company.create('/api/email/send', { to: OLD_EMAIL, subject: 'Hi', htmlBody: 'secretbody' })
+
+    // A web form with an automation that tells a colleague about it
+    await company.create('/api/workflows', {
+      name: 'Notify', trigger: 'form_submitted',
+      actions: [{
+        type: 'send_email',
+        config: { to: COLLEAGUE, subject: '{{name}}', body: '{{email}} {{phone}} {{notes}}' },
+      }],
+    })
+    const field = (name, order) => ({
+      id: name, name, label: name, type: 'text', required: true, order, mapTo: name,
+    })
+    const form = await company.create('/api/web-forms', {
+      name: 'Form', fields: ['name', 'email', 'phone', 'notes'].map(field),
+    })
+    const submitted = await request(app, 'POST', `/api/public/forms/${form.slug}`, {
+      body: { name: 'Zelda Quux', email: EMAIL, phone: PHONE, notes: 'secretnote' },
+    })
+    assert.equal(submitted.status, 201)
+    await waitUntil('the colleague is told', () => mail.to(COLLEAGUE))
+    await waitUntil('the automation is logged', () =>
+      db.collection('workflowexecutions').findOne({ organizationId: company.organizationId })
+    )
+
     const visitor = { 'user-agent': 'secretbrowser', 'x-forwarded-for': IP }
     await visit(app, mail.to(EMAIL).find('/track/open'), visitor)
     clickLink = mail.to(EMAIL).find('/track/click')
@@ -159,10 +184,10 @@ describe('a person known to every part of the app', () => {
 
     const text = JSON.stringify(exported).toLowerCase()
     assert.deepEqual(PERSONAL.filter((word) => !text.includes(word)), [], 'missing details')
-    assert.equal(exported.leads.length, 2)
+    assert.equal(exported.leads.length, 3)
     assert.equal(exported.deals.length, 1)
     assert.equal(exported.activities.length, 2)
-    assert.deepEqual(exported.emails.map(({ to }) => to).sort(), [OLD_EMAIL, EMAIL].sort())
+    assert.deepEqual(exported.emails.map(({ to }) => to).sort(), [COLLEAGUE, OLD_EMAIL, EMAIL].sort())
     assert.equal(exported.emails.find(({ to }) => to === EMAIL).opens[0].ip, IP)
     assert.deepEqual(
       exported.campaigns.map(({ campaign, status }) => [campaign, status]).sort(),
@@ -204,7 +229,7 @@ describe('a person known to every part of the app', () => {
     const response = await download(company, exportId)
     await messages.deleteMany({ _id: { $in: copies.map(({ _id }) => _id) } })
     assert.equal(response.status, 200)
-    assert.equal(response.body.emails.length, 46)
+    assert.equal(response.body.emails.length, 47)
   })
 
   test('requests are private to the company', async () => {

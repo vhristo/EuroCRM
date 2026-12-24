@@ -22,6 +22,10 @@ export interface IEmailMessageDocument extends Document {
   textBody?: string
   contactId?: Types.ObjectId
   dealId?: Types.ObjectId
+  /** The lead an automatic email is about. It can go to a colleague and still contain the lead's data. */
+  leadId?: Types.ObjectId
+  /** Set on automatic replies to web forms: one per automation, address and day. */
+  formReplyKey?: string
   trackingId: string
   status: 'queued' | 'sent' | 'failed'
   errorMessage?: string
@@ -65,6 +69,8 @@ const emailMessageSchema = new Schema<IEmailMessageDocument>(
     textBody: { type: String },
     contactId: { type: Schema.Types.ObjectId, ref: 'Contact' },
     dealId: { type: Schema.Types.ObjectId, ref: 'Deal' },
+    leadId: { type: Schema.Types.ObjectId, ref: 'Lead' },
+    formReplyKey: { type: String, unique: true, sparse: true },
     trackingId: { type: String, required: true, unique: true, index: true },
     status: {
       type: String,

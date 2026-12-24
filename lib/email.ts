@@ -12,6 +12,8 @@ export interface SendEmailOptions {
   trackingId: string
   /** Adds the headers behind the unsubscribe button of Gmail, Apple Mail etc. */
   unsubscribeUrl?: string
+  /** Marks an automatic email, so that out-of-office replies do not answer it. */
+  autoSubmitted?: 'auto-generated' | 'auto-replied'
 }
 
 /** The content of the message each reusable transporter is sending; they send one at a time. */
@@ -87,12 +89,13 @@ export async function sendEmail(
       subject: options.subject,
       html,
       text: options.textBody,
-      headers: options.unsubscribeUrl
-        ? {
-            'List-Unsubscribe': `<${options.unsubscribeUrl}>`,
-            'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-          }
-        : undefined,
+      headers: {
+        ...(options.unsubscribeUrl && {
+          'List-Unsubscribe': `<${options.unsubscribeUrl}>`,
+          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+        }),
+        ...(options.autoSubmitted && { 'Auto-Submitted': options.autoSubmitted }),
+      },
     })
   } catch (error: unknown) {
     if (error instanceof Error && isReusable) {

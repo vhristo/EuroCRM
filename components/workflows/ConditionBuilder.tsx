@@ -34,6 +34,7 @@ const COMMON_FIELDS = [
   { value: 'status', label: 'Status' },
   { value: 'value', label: 'Deal Value' },
   { value: 'source', label: 'Lead Source' },
+  { value: 'form.name', label: 'Web Form Name' },
   { value: 'type', label: 'Activity Type' },
   { value: 'ownerId', label: 'Owner ID' },
   { value: 'tags', label: 'Tags' },

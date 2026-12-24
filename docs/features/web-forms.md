@@ -107,9 +107,10 @@ When a form is submitted:
 3. Unmapped fields are concatenated into the lead's `notes` field
 4. A new Lead is created with `source: 'website'`, `status: 'new'`
 5. The `submissions` counter on the form is incremented
-6. The public endpoint returns `{ success: true, message: "<successMessage>" }`
+6. Active [automations](./automations.md) with the `form_submitted` trigger run in the background, for example to send an automatic reply
+7. The public endpoint returns `{ success: true, message: "<successMessage>" }`
 
-The lead is assigned to the first admin user in the organization. If no admin exists, the `organizationId` is used as a fallback `ownerId`.
+The lead is assigned to the longest-standing admin of the organization. If there is no admin, the submission is refused.
 
 ---
 

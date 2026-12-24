@@ -5,11 +5,18 @@ import { isUpdatableField, type WorkflowEntityName } from './updatableFields'
 export interface ActionContext {
   organizationId: string
   trigger: WorkflowTrigger
+  workflowId: string
+  /** Position of the action in the workflow */
+  actionIndex: number
+  /** The user who created the workflow */
+  createdBy: string
 }
 
 export interface ActionResult {
   success: boolean
   error?: string
+  /** Why there was nothing to do. Not a failure. */
+  skipped?: string
 }
 
 export async function executeAction(
@@ -22,8 +29,10 @@ export async function executeAction(
       case 'create_activity':
         return await executeCreateActivity(action.config, entity, context)
 
-      case 'send_email':
-        return await executeSendEmail(action.config, entity)
+      case 'send_email': {
+        const { executeSendEmail } = await import('./sendEmailAction')
+        return await executeSendEmail(action.config, entity, resolveEntityName(entity), context)
+      }
 
       case 'update_field':
         return await executeUpdateField(action.config, entity, context)
@@ -92,27 +101,6 @@ async function executeCreateActivity(
     ownerId: new mongoose.Types.ObjectId(resolvedOwnerId),
   })
 
-  return { success: true }
-}
-
-async function executeSendEmail(
-  config: Record<string, unknown>,
-  entity: Record<string, unknown>
-): Promise<ActionResult> {
-  // Email sending is a Phase 2 feature.
-  // When lib/email exists, import and use it here.
-  // For now we log and return success so workflows don't hard-fail.
-  const to = config.to as string | undefined
-  const subject = config.subject as string | undefined
-
-  if (!to || !subject) {
-    return { success: false, error: 'send_email requires config.to and config.subject' }
-  }
-
-  const resolvedTo = replaceTemplateVars(to, entity)
-  const resolvedSubject = replaceTemplateVars(subject, entity)
-
-  console.log('[Workflow:send_email] Would send email to:', resolvedTo, '| subject:', resolvedSubject)
   return { success: true }
 }
 

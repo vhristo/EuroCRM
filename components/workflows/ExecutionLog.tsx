@@ -23,6 +23,7 @@ import {
 } from '@mui/material'
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
 import CancelIcon from '@mui/icons-material/Cancel'
+import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline'
 import WarningAmberIcon from '@mui/icons-material/WarningAmber'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import ExpandLessIcon from '@mui/icons-material/ExpandLess'
@@ -116,7 +117,9 @@ function ExecutionRow({ execution }: { execution: IWorkflowExecution }) {
                     <ListItemText
                       primary={
                         <Box className="flex items-center gap-2">
-                          {result.success ? (
+                          {result.skipped ? (
+                            <RemoveCircleOutlineIcon fontSize="small" color="disabled" />
+                          ) : result.success ? (
                             <CheckCircleIcon fontSize="small" color="success" />
                           ) : (
                             <CancelIcon fontSize="small" color="error" />
@@ -130,6 +133,10 @@ function ExecutionRow({ execution }: { execution: IWorkflowExecution }) {
                         result.error ? (
                           <Typography variant="caption" color="error">
                             {result.error}
+                          </Typography>
+                        ) : result.skipped ? (
+                          <Typography variant="caption" color="text.secondary">
+                            Skipped: {result.skipped}
                           </Typography>
                         ) : undefined
                       }

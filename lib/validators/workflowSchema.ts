@@ -45,20 +45,44 @@ const WorkflowActionSchema = z
     config: z.record(z.string(), z.unknown()),
   })
   .superRefine((action, ctx) => {
-    // Early feedback only — executeUpdateField enforces the per-entity list,
-    // which also covers workflows saved before this check existed.
-    if (action.type !== 'update_field') return
-    const field = action.config.field
-    if (typeof field !== 'string' || !isUpdatableOnAnyEntity(field)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['config', 'field'],
-        message: field
-          ? `Field "${String(field)}" cannot be updated by a workflow`
-          : 'Field name is required',
-      })
+    // Early feedback only — the actions check again when they run, which also
+    // covers workflows saved before these checks existed.
+    const problems =
+      action.type === 'update_field'
+        ? checkUpdateField(action.config)
+        : action.type === 'send_email'
+          ? checkSendEmail(action.config)
+          : {}
+    for (const [key, message] of Object.entries(problems)) {
+      ctx.addIssue({ code: 'custom', path: ['config', key], message })
     }
   })
+
+type ConfigProblems = Record<string, string>
+
+function checkUpdateField({ field }: Record<string, unknown>): ConfigProblems {
+  if (typeof field === 'string' && isUpdatableOnAnyEntity(field)) return {}
+  return {
+    field: field
+      ? `Field "${String(field)}" cannot be updated by a workflow`
+      : 'Field name is required',
+  }
+}
+
+function checkSendEmail({ to, subject, body }: Record<string, unknown>): ConfigProblems {
+  const problems: ConfigProblems = {}
+  const isFilled = (value: unknown): value is string =>
+    typeof value === 'string' && value.trim() !== ''
+
+  if (!isFilled(to)) {
+    problems.to = 'Recipient is required'
+  } else if (!to.includes('{{') && !z.string().email().safeParse(to.trim()).success) {
+    problems.to = 'The recipient must be one email address or a placeholder such as {{email}}'
+  }
+  if (!isFilled(subject)) problems.subject = 'Subject is required'
+  if (!isFilled(body)) problems.body = 'Email body is required'
+  return problems
+}
 
 export const CreateWorkflowSchema = z.object({
   name: z.string().min(1, 'Name is required').max(100),

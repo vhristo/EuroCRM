@@ -6,6 +6,7 @@ import WebForm from '@/models/WebForm'
 import type { IWebFormDocument } from '@/models/WebForm'
 import Lead from '@/models/Lead'
 import Membership from '@/models/Membership'
+import { evaluateWorkflows } from '@/lib/workflows/engine'
 import type { IWebFormField } from '@/types/webForm'
 
 const CORS_HEADERS = {
@@ -133,7 +134,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
 
   const ownerId = adminMembership.userId
 
-  await Lead.create({
+  const lead = await Lead.create({
     organizationId: doc.organizationId,
     name: leadName,
     email: leadData.email,
@@ -147,6 +148,18 @@ export async function POST(req: NextRequest, context: RouteContext) {
 
   // Increment submissions counter
   await WebForm.updateOne({ _id: doc._id }, { $inc: { submissions: 1 } })
+
+  // Fire-and-forget: the visitor must not wait for it
+  const organizationId = String(doc.organizationId)
+  evaluateWorkflows(organizationId, 'form_submitted', {
+    ...lead.toObject({ flattenMaps: true }),
+    _id: undefined,
+    id: String(lead._id),
+    organizationId,
+    ownerId: String(ownerId),
+    form: { id: String(doc._id), name: doc.name, slug: doc.slug },
+    answers: data,
+  }).catch(console.error)
 
   return NextResponse.json(
     { success: true, message: doc.successMessage },

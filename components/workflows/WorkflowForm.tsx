@@ -77,10 +77,13 @@ export default function WorkflowForm({
   const actionErrors: Record<number, string> = {}
   actions.forEach((_, index) => {
     // react-hook-form types `config` errors as a record of unknown-valued keys
-    const fieldError: unknown = errors.actions?.[index]?.config?.field
-    if (fieldError && typeof fieldError === 'object' && 'message' in fieldError) {
-      actionErrors[index] = String(fieldError.message)
-    }
+    const configErrors: unknown[] = Object.values(errors.actions?.[index]?.config ?? {})
+    const messages = configErrors.flatMap((fieldError) =>
+      fieldError && typeof fieldError === 'object' && 'message' in fieldError
+        ? [String(fieldError.message)]
+        : []
+    )
+    if (messages.length > 0) actionErrors[index] = messages.join('. ')
   })
 
   return (
