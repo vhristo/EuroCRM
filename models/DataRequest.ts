@@ -16,6 +16,7 @@ export interface IDataRequestDocument
 const dataRequestResultSchema = new Schema(
   {
     downloadUrl: { type: String },
+    /** No longer written. Older versions stored a copy of every export here. */
     exportData: { type: Schema.Types.Mixed },
     anonymizedFields: { type: [String], default: [] },
   },

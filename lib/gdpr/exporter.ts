@@ -1,67 +1,89 @@
-import { connectDB } from '@/lib/db'
-import Contact from '@/models/Contact'
-import Deal from '@/models/Deal'
-import Activity from '@/models/Activity'
-import Lead from '@/models/Lead'
+import type { Types } from 'mongoose'
 import { getUnsubscribedAt, hashEmail } from '@/lib/campaigns/suppression'
+import { connectDB } from '@/lib/db'
+import Campaign from '@/models/Campaign'
+import CampaignRecipient, { type ICampaignRecipientDocument } from '@/models/CampaignRecipient'
+import DataRequest, { type IDataRequestDocument } from '@/models/DataRequest'
+import EmailMessage, { type IEmailMessageDocument } from '@/models/EmailMessage'
+import { findPersonRecords } from './personRecords'
 
+/** Everything stored about the person behind a contact, for a GDPR access request. */
 export async function exportContactData(
   organizationId: string,
   contactId: string
 ): Promise<Record<string, unknown>> {
   await connectDB()
 
-  // Fetch contact record — must be scoped to organizationId
-  const contact = await Contact.findOne({
-    _id: contactId,
-    organizationId,
-  }).lean<Record<string, unknown>>()
+  const person = await findPersonRecords(organizationId, contactId)
 
-  if (!contact) {
-    throw new Error('Contact not found')
-  }
+  const [messages, recipients, requests, unsubscribes] = await Promise.all([
+    EmailMessage.find(person.emailMessageFilter)
+      .sort({ createdAt: 1 })
+      .lean<IEmailMessageDocument[]>(),
+    CampaignRecipient.find(person.campaignRecipientFilter)
+      .sort({ _id: 1 })
+      .lean<ICampaignRecipientDocument[]>(),
+    DataRequest.find({ organizationId, contactId })
+      .sort({ createdAt: 1 })
+      .lean<Array<IDataRequestDocument & { createdAt: Date }>>(),
+    Promise.all(
+      person.emails.map(async (email) => ({
+        email,
+        unsubscribedAt: await getUnsubscribedAt(organizationId, hashEmail(email)),
+      }))
+    ),
+  ])
 
-  // Fetch all deals linked to this contact within the same org
-  const deals = await Deal.find({
+  const campaigns = await Campaign.find({
     organizationId,
-    contactId,
+    _id: { $in: recipients.map(({ campaignId }) => campaignId) },
   })
-    .lean<Record<string, unknown>[]>()
-    .exec()
-
-  // Fetch all activities linked to this contact within the same org
-  const activities = await Activity.find({
-    organizationId,
-    contactId,
-  })
-    .lean<Record<string, unknown>[]>()
-    .exec()
-
-  // Fetch leads that converted to this contact within the same org
-  const leads = await Lead.find({
-    organizationId,
-    convertedToContactId: contactId,
-  })
-    .lean<Record<string, unknown>[]>()
-    .exec()
-
-  const unsubscribedAt =
-    typeof contact.email === 'string' && contact.email
-      ? await getUnsubscribedAt(organizationId, hashEmail(contact.email))
-      : null
-
-  const sanitize = (doc: Record<string, unknown>): Record<string, unknown> => {
-    const { __v, ...rest } = doc
-    void __v
-    return rest
-  }
+    .select('name subject')
+    .lean<Array<{ _id: Types.ObjectId; name: string; subject: string }>>()
+  const campaignsById = new Map(campaigns.map((campaign) => [String(campaign._id), campaign]))
 
   return {
     exportedAt: new Date().toISOString(),
-    contact: sanitize(contact),
-    campaignEmails: { unsubscribedAt },
-    deals: deals.map(sanitize),
-    activities: activities.map(sanitize),
-    leads: leads.map(sanitize),
+    contact: sanitize(person.contact),
+    deals: person.deals.map(sanitize),
+    activities: person.activities.map(sanitize),
+    leads: person.leads.map(sanitize),
+    emails: messages.map((message) => ({
+      to: message.to,
+      from: message.from,
+      subject: message.subject,
+      htmlBody: message.htmlBody,
+      textBody: message.textBody,
+      status: message.status,
+      sentAt: message.sentAt,
+      opens: message.opens,
+      clicks: message.clicks,
+    })),
+    campaigns: recipients.map((recipient) => {
+      const campaign = campaignsById.get(String(recipient.campaignId))
+      return {
+        campaign: campaign?.name,
+        subject: campaign?.subject,
+        email: recipient.email,
+        status: recipient.status,
+        sentAt: recipient.sentAt,
+        openedAt: recipient.openedAt,
+        clickedAt: recipient.clickedAt,
+        unsubscribedAt: recipient.unsubscribedAt,
+      }
+    }),
+    campaignSubscriptions: unsubscribes,
+    dataRequests: requests.map((request) => ({
+      type: request.type,
+      status: request.status,
+      createdAt: request.createdAt,
+      completedAt: request.completedAt,
+    })),
   }
+}
+
+function sanitize(doc: object): Record<string, unknown> {
+  const { __v, ...rest } = doc as Record<string, unknown>
+  void __v
+  return rest
 }

@@ -50,7 +50,7 @@ const ANONYMIZED_ITEMS = [
   'Leads with this email address → anonymized',
   'Sent emails → address, subject, content and IP addresses removed',
   'Campaign recipient lists → address removed',
-  'Earlier data exports and webhook logs → deleted',
+  'Webhook logs and stored data exports → deleted',
 ]
 
 export function ErasureConfirmDialog({

@@ -8,8 +8,8 @@ interface RouteParams {
   params: Promise<{ id: string }>
 }
 
-// GET /api/gdpr/requests/[id]/download — download export as JSON
-// Only available for export type requests in completed status
+// GET /api/gdpr/requests/[id]/download — generate the export and download it as JSON
+// Only available for export type requests
 export async function GET(
   req: NextRequest,
   { params }: RouteParams
@@ -41,44 +41,20 @@ export async function GET(
     )
   }
 
-  // If already completed, use cached export data
-  const result = dataRequest.result as
-    | { exportData?: Record<string, unknown>; anonymizedFields?: string[] }
-    | undefined
-
-  if (dataRequest.status === 'completed' && result?.exportData) {
-    const filename = `gdpr-export-${String(dataRequest.contactId)}-${Date.now()}.json`
-    return new NextResponse(JSON.stringify(result.exportData, null, 2), {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/json',
-        'Content-Disposition': `attachment; filename="${filename}"`,
-      },
-    })
-  }
-
-  // Generate export on demand (pending or processing state)
   try {
-    // Mark as processing
-    await DataRequest.updateOne(
-      { _id: id, organizationId: auth.organizationId },
-      { $set: { status: 'processing' } }
-    )
-
     const exportData = await exportContactData(
       auth.organizationId,
       String(dataRequest.contactId)
     )
 
-    // Mark as completed and cache export data
+    // The data itself is not stored: a copy would keep personal data around, and
+    // with email content it can outgrow what one MongoDB document can hold.
     await DataRequest.updateOne(
       { _id: id, organizationId: auth.organizationId },
       {
-        $set: {
-          status: 'completed',
-          completedAt: new Date(),
-          'result.exportData': exportData,
-        },
+        $set: { status: 'completed', completedAt: dataRequest.completedAt ?? new Date() },
+        // Left by older versions
+        $unset: { 'result.exportData': '' },
       }
     )
 
@@ -91,8 +67,9 @@ export async function GET(
       },
     })
   } catch (err) {
+    // An export that worked before stays completed; the download can be repeated
     await DataRequest.updateOne(
-      { _id: id, organizationId: auth.organizationId },
+      { _id: id, organizationId: auth.organizationId, status: { $ne: 'completed' } },
       { $set: { status: 'failed' } }
     )
 

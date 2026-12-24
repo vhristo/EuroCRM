@@ -1,4 +1,3 @@
-import type { Types } from 'mongoose'
 import { connectDB } from '@/lib/db'
 import Activity from '@/models/Activity'
 import CampaignRecipient from '@/models/CampaignRecipient'
@@ -9,6 +8,7 @@ import EmailMessage from '@/models/EmailMessage'
 import Lead from '@/models/Lead'
 import WebhookDelivery from '@/models/WebhookDelivery'
 import { ERASED_EMAIL_DOMAIN } from '@/utils/constants'
+import { findPersonRecords } from './personRecords'
 import { createRedactor } from './redact'
 
 const REDACTED_NAME = 'REDACTED'
@@ -33,54 +33,23 @@ export async function anonymizeContact(
 ): Promise<ErasureResult> {
   await connectDB()
 
-  const contact = await Contact.findOne({ _id: contactId, organizationId }).lean<{
-    firstName: string
-    lastName: string
-    email?: string
-    phone?: string
-  } | null>()
-  if (!contact) {
-    throw new Error('Contact not found')
-  }
+  const {
+    contact,
+    emails,
+    convertedLeads,
+    deals,
+    leads,
+    activities,
+    sameAddressContacts,
+    leadFilter,
+    emailMessageFilter,
+    campaignRecipientFilter,
+  } = await findPersonRecords(organizationId, contactId)
 
   const erasedEmail = `redacted-${contactId}@${ERASED_EMAIL_DOMAIN}`
   const anonymizedFields: string[] = []
   const report = (what: string, count: number) => {
     if (count > 0) anonymizedFields.push(`${what} (${count})`)
-  }
-
-  // --- What identifies this person -----------------------------------------
-
-  const convertedLeads = await Lead.find({ organizationId, convertedToContactId: contactId })
-    .select('name email phone')
-    .lean<Array<{ name: string; email?: string; phone?: string }>>()
-
-  // Includes addresses the contact had earlier, and those of contacts erased by
-  // versions that did not clean up everything.
-  const emails = knownEmails([
-    contact.email,
-    ...convertedLeads.map((lead) => lead.email),
-    ...(await CampaignRecipient.distinct('email', { organizationId, contactId })),
-    ...(await DataRequest.distinct('contactEmail', { organizationId, contactId })),
-  ])
-
-  const otherContacts = await Contact.find({
-    organizationId,
-    _id: { $ne: contactId },
-    email: { $in: emails },
-  })
-    .select('_id')
-    .lean<Array<{ _id: Types.ObjectId }>>()
-
-  // Records that name the address but belong to another contact are theirs.
-  const notOtherContacts = { $nin: otherContacts.map(({ _id }) => _id) }
-
-  const leadFilter = {
-    organizationId,
-    $or: [
-      { convertedToContactId: contactId },
-      { email: { $in: emails }, convertedToContactId: notOtherContacts },
-    ],
   }
 
   const redact = createRedactor([
@@ -93,20 +62,12 @@ export async function anonymizeContact(
     ...convertedLeads.flatMap((lead) => [lead.name, lead.phone]),
   ].filter((term) => term !== REDACTED_NAME && term !== `${REDACTED_NAME} ${REDACTED_NAME}`))
 
-  const [deals, leadIds] = await Promise.all([
-    Deal.find({ organizationId, contactId }).lean<LeanDeal[]>(),
-    Lead.distinct('_id', leadFilter),
-  ])
-  const dealIds = deals.map(({ _id }) => _id)
-
-  const activities = await Activity.find({
-    organizationId,
-    $or: [{ contactId }, { dealId: { $in: dealIds } }],
-  }).lean<LeanActivity[]>()
-
   // --- Webhook delivery logs, which hold copies of all of these records -----
 
-  const recordIds = [contactId, ...[...leadIds, ...dealIds, ...activities.map((a) => a._id)].map(String)]
+  const recordIds = [
+    contactId,
+    ...[...leads, ...deals, ...activities].map(({ _id }) => String(_id)),
+  ]
   const deliveries = await WebhookDelivery.deleteMany({
     organizationId,
     $or: [
@@ -161,10 +122,7 @@ export async function anonymizeContact(
   // --- Emails ----------------------------------------------------------------
 
   const messages = await EmailMessage.updateMany(
-    {
-      organizationId,
-      $or: [{ contactId }, { to: { $in: emails }, contactId: notOtherContacts }],
-    },
+    emailMessageFilter,
     [
       {
         $set: {
@@ -193,10 +151,7 @@ export async function anonymizeContact(
 
   const isPending = { $eq: ['$status', 'pending'] }
   const recipients = await CampaignRecipient.updateMany(
-    {
-      organizationId,
-      $or: [{ contactId }, { email: { $in: emails }, contactId: notOtherContacts }],
-    },
+    campaignRecipientFilter,
     [
       {
         $set: {
@@ -213,7 +168,7 @@ export async function anonymizeContact(
 
   // --- Leads -----------------------------------------------------------------
 
-  const leads = await Lead.updateMany(leadFilter, {
+  const erasedLeads = await Lead.updateMany(leadFilter, {
     $set: {
       name: REDACTED_NAME,
       email: erasedEmail,
@@ -223,11 +178,11 @@ export async function anonymizeContact(
       customFields: {},
     },
   })
-  report('leads anonymized', leads.matchedCount)
+  report('leads anonymized', erasedLeads.matchedCount)
 
   // --- Data requests: kept as the audit trail --------------------------------
 
-  // A completed export holds a full copy of the data.
+  // Older versions stored a full copy of the data with each export.
   const requests = await DataRequest.updateMany(
     { organizationId, contactId },
     { $set: { contactEmail: erasedEmail }, $unset: { 'result.exportData': '' } }
@@ -253,28 +208,5 @@ export async function anonymizeContact(
   await Contact.updateOne({ _id: contactId, organizationId }, { $set: contactUpdates })
   anonymizedFields.push(...Object.keys(contactUpdates).map((field) => `contact.${field}`))
 
-  return { anonymizedFields, sameAddressContacts: otherContacts.length }
-}
-
-interface LeanDeal {
-  _id: Types.ObjectId
-  title: string
-  notes?: string
-  lostReason?: string
-  customFields?: Record<string, unknown>
-}
-
-interface LeanActivity {
-  _id: Types.ObjectId
-  subject: string
-  description?: string
-  contactId?: Types.ObjectId
-}
-
-function knownEmails(candidates: Array<string | undefined>): string[] {
-  const emails = candidates
-    .map((email) => email?.trim().toLowerCase() ?? '')
-    // Data requests of contacts without an address say "unknown"
-    .filter((email) => email.includes('@') && !email.endsWith(`@${ERASED_EMAIL_DOMAIN}`))
-  return [...new Set(emails)]
+  return { anonymizedFields, sameAddressContacts }
 }
