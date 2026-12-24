@@ -321,7 +321,7 @@ export function GdprManager() {
                     </TableCell>
                     <TableCell align="right">
                       {req.type === 'export' && req.status === 'completed' && (
-                        <Tooltip title="Download export JSON">
+                        <Tooltip title="Download the data as it is now">
                           <Button
                             size="small"
                             startIcon={<CloudDownload fontSize="small" />}

@@ -7,7 +7,6 @@ export interface IDataRequest {
   status: 'pending' | 'processing' | 'completed' | 'failed'
   result?: {
     downloadUrl?: string
-    exportData?: Record<string, unknown>
     anonymizedFields?: string[]
   }
   requestedBy: string

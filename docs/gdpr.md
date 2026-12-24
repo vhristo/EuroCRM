@@ -24,7 +24,6 @@ GDPR data requests are managed through the Settings → Privacy section of the U
 | `contactEmail` | string | Email of the contact at time of request; redacted by an erasure |
 | `status` | `pending` \| `processing` \| `completed` \| `failed` | Processing status |
 | `result.downloadUrl` | string | URL to download export data (export only) |
-| `result.exportData` | object | Raw export data (export only) |
 | `result.anonymizedFields` | string[] | List of fields that were anonymized (erasure only) |
 | `requestedBy` | string | User who created the request |
 | `completedAt` | string (ISO 8601) | When the request was processed |
@@ -43,10 +42,21 @@ The export includes:
 | Section | Contents |
 |---|---|
 | `contact` | Complete contact record (all fields including custom fields) |
-| `campaignEmails` | When the address unsubscribed from campaigns, or `null` |
-| `deals` | All deals linked to the contact via `contactId` |
-| `activities` | All activities linked to the contact via `contactId` |
-| `leads` | All leads that were converted into this contact (`convertedToContactId`) |
+| `deals` | All deals linked to the contact |
+| `activities` | All activities linked to the contact or to those deals |
+| `leads` | Leads with the person's address, including the one the contact was converted from |
+| `emails` | Individual emails sent to the person: content, status, and opens and clicks with IP address and browser |
+| `campaigns` | Campaigns the person was a recipient of: name, subject, status, and when it was sent, opened, clicked or unsubscribed from |
+| `campaignSubscriptions` | Each known address, and when it unsubscribed from campaigns (`null` if it did not) |
+| `dataRequests` | Earlier exports and erasure requests, with dates |
+
+The export and the [erasure](#on-other-records) use the same rules to decide which records belong to the person.
+
+**Review the file before handing it over.** Notes and activities can mention other people. Not included:
+
+- other contacts with the same address, which are separate records; export them too if they are the same person
+- the body of campaigns, of which only the subject is listed
+- webhook delivery logs, which hold copies of the records above and are deleted after 30 days
 
 The export is scoped to the requesting organization — cross-organization data is never included.
 
@@ -66,7 +76,11 @@ Internal MongoDB fields (`__v`) are stripped from the export.
   },
   "deals": [...],
   "activities": [...],
-  "leads": [...]
+  "leads": [...],
+  "emails": [...],
+  "campaigns": [...],
+  "campaignSubscriptions": [{ "email": "anna@acme.de", "unsubscribedAt": null }],
+  "dataRequests": [...]
 }
 ```
 
@@ -88,7 +102,7 @@ POST /api/gdpr/request
 GET /api/gdpr/requests/:id/download
 ```
 
-Returns the export JSON. The `Content-Type` is `application/json` and `Content-Disposition` triggers a download.
+Returns the export JSON. It is generated on every download and not stored, so downloading an old request again gives the data as it is now. The `Content-Type` is `application/json` and `Content-Disposition` triggers a download.
 
 ---
 
@@ -132,7 +146,7 @@ Records count as the person's when they are linked to the contact, or when they 
 | Leads | Anonymized like the contact, including the lead the contact was converted from |
 | Sent emails | Address, subject and content redacted. IP addresses, browser details and clicked links are removed; only the times of opens and clicks remain |
 | Campaign recipients | Address redacted, statistics kept. A campaign still being sent skips the person |
-| Earlier data requests | Address redacted. The stored copies of completed exports are deleted |
+| Earlier data requests | Address redacted. Copies of exports stored by older versions are deleted |
 | Webhook delivery logs | Deleted when they concern any of the records above |
 
 ### What is not erased
