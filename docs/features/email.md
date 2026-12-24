@@ -75,7 +75,7 @@ Note: Open tracking is limited by email clients that block images by default.
 Click tracking rewrites all `<a href>` links before sending:
 
 ```
-GET /api/email/track/click?tid=<trackingId>&url=<encodedUrl>
+GET /api/email/track/click?tid=<trackingId>&url=<encodedUrl>&sig=<signature>
 ```
 
 When a recipient clicks a link:
@@ -84,6 +84,13 @@ When a recipient clicks a link:
 3. The recipient is redirected (HTTP 302) to the original URL
 
 Only `http://` and `https://` links are rewritten, except those that already point to the tracker endpoint.
+
+The signature proves that the link comes from an email EuroCRM sent. Without this check, anyone could make a link that starts with your domain and leads to a phishing page. When the signature is missing or wrong:
+
+- If the stored email or campaign contains the link, it still redirects. This covers emails sent before links were signed.
+- Otherwise a page shows where the link leads, and the visitor decides. No click is recorded.
+
+Links are signed with `ENCRYPTION_KEY`. After changing that key, links in older emails are checked in the same way.
 
 ---
 

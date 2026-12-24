@@ -59,7 +59,7 @@ const confirm = (company, id, confirmation = 'DELETE') =>
 const storedRequest = (id) => db.collection('datarequests').findOne({ _id: new ObjectId(id) })
 
 describe('a person known to every part of the app', () => {
-  let mail, company, otherCompany, contactId, dealId, exportId, emailId, trackingId
+  let mail, company, otherCompany, contactId, dealId, exportId, emailId, trackingId, clickLink
   let pausedCampaign, sharedContactId, erasureId, exported
 
   before(async () => {
@@ -123,7 +123,8 @@ describe('a person known to every part of the app', () => {
     await company.create('/api/email/send', { to: OLD_EMAIL, subject: 'Hi', htmlBody: 'secretbody' })
     const visitor = { 'user-agent': 'secretbrowser', 'x-forwarded-for': IP }
     await visit(app, mail.to(EMAIL).find('/track/open'), visitor)
-    await visit(app, mail.to(EMAIL).find('/track/click'), visitor)
+    clickLink = mail.to(EMAIL).find('/track/click')
+    await visit(app, clickLink, visitor)
     ;({ trackingId } = await db.collection('emailmessages').findOne({ _id: new ObjectId(emailId) }))
 
     // One finished campaign, and one paused before it reached the person
@@ -277,8 +278,7 @@ describe('a person known to every part of the app', () => {
   test('nothing is recorded about the person afterwards', async () => {
     const visitor = { 'user-agent': 'secretbrowser', 'x-forwarded-for': IP }
     await visit(app, `/api/email/track/open?tid=${trackingId}`, visitor)
-    const target = encodeURIComponent('https://shop.example/')
-    const click = await visit(app, `/api/email/track/click?tid=${trackingId}&url=${target}`, visitor)
+    const click = await visit(app, clickLink, visitor)
     assert.equal(click.status, 302, 'links in old emails keep working')
 
     mail.clear()

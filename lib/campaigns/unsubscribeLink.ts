@@ -1,8 +1,8 @@
-import { createHash, createHmac, timingSafeEqual } from 'crypto'
+import { isSignatureValid, sign } from '@/lib/signing'
 
 const OBJECT_ID = /^[0-9a-f]{24}$/
 const PAYLOAD_BYTES = 12 + 12 + 32
-const SIGNATURE_BYTES = 16
+const PURPOSE = 'unsubscribe'
 
 /** Used in previews and test emails, where there is nobody to unsubscribe. */
 export const TEST_UNSUBSCRIBE_TOKEN = 'test'
@@ -26,15 +26,13 @@ export function createUnsubscribeToken(claims: UnsubscribeClaims): string {
     claims.organizationId + claims.recipientId + claims.emailHash,
     'hex'
   )
-  return Buffer.concat([payload, sign(payload)]).toString('base64url')
+  return Buffer.concat([payload, sign(PURPOSE, payload)]).toString('base64url')
 }
 
 export function parseUnsubscribeToken(token: string): UnsubscribeClaims | null {
   const bytes = Buffer.from(token, 'base64url')
-  if (bytes.length !== PAYLOAD_BYTES + SIGNATURE_BYTES) return null
-
   const payload = bytes.subarray(0, PAYLOAD_BYTES)
-  if (!timingSafeEqual(bytes.subarray(PAYLOAD_BYTES), sign(payload))) return null
+  if (!isSignatureValid(PURPOSE, payload, bytes.subarray(PAYLOAD_BYTES))) return null
 
   return {
     organizationId: payload.toString('hex', 0, 12),
@@ -46,13 +44,4 @@ export function parseUnsubscribeToken(token: string): UnsubscribeClaims | null {
 export function unsubscribeUrl(token: string): string {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'
   return `${appUrl}/api/public/unsubscribe/${token}`
-}
-
-function sign(payload: Buffer): Buffer {
-  const secret = process.env.ENCRYPTION_KEY
-  if (!secret) throw new Error('ENCRYPTION_KEY is not set')
-
-  // A key of its own, so these signatures are useless anywhere else
-  const key = createHash('sha256').update(`unsubscribe:${secret}`).digest()
-  return createHmac('sha256', key).update(payload).digest().subarray(0, SIGNATURE_BYTES)
 }
