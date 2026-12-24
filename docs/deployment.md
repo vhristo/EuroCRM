@@ -14,6 +14,7 @@ All variables must be set before starting the application. Copy `.env.example` t
 |---|---|---|---|
 | `NODE_ENV` | No | `development` | Set to `production` for production deployments |
 | `NEXT_PUBLIC_APP_URL` | Yes | `http://localhost:3000` | Publicly accessible URL of the application. Used in email tracking links and embed codes. Must not have a trailing slash. |
+| `DOMAIN` | No | — | Production with Docker only. Your domain without `https://`, such as `crm.example.com`. Turns on [HTTPS](#https) and sets `NEXT_PUBLIC_APP_URL` to `https://` plus the domain. |
 | `NEXT_PUBLIC_APP_NAME` | No | `EuroCRM` | Application name shown in the UI and emails |
 
 ### MongoDB
@@ -66,7 +67,7 @@ require('crypto').randomBytes(32).toString('base64')
 
 ## Development with Docker
 
-The development setup provides hot reload for Next.js, local MongoDB, and does not require nginx.
+The development setup provides hot reload for Next.js, local MongoDB, and runs without Caddy.
 
 ### Setup
 
@@ -110,11 +111,11 @@ The app mounts the project directory as a volume so changes are reflected immedi
 
 ## Production with Docker
 
-The production setup includes nginx as a reverse proxy.
+The production setup includes [Caddy](https://caddyserver.com) as a reverse proxy, which also takes care of HTTPS.
 
 ### Setup
 
-1. Set all environment variables (see above). **Do not use default/example values for secrets in production.** Compose refuses to start until `MONGO_PASS` and `ENCRYPTION_KEY` are set.
+1. Set all environment variables (see above). **Do not use default/example values for secrets in production.** Compose refuses to start until `MONGO_PASS` and `ENCRYPTION_KEY` are set. For anything other than trying it out on `localhost`, set `DOMAIN` too (see [HTTPS](#https)).
 
 2. Build and start:
 
@@ -128,17 +129,37 @@ The production setup includes nginx as a reverse proxy.
 |---|---|---|---|
 | `app` | `eurocrm-app` | 3000 (this machine only) | Next.js production build |
 | `mongo` | `eurocrm-mongo` | 27017 (internal only) | MongoDB 9 |
-| `nginx` | `eurocrm-nginx` | 80 | Nginx reverse proxy |
+| `caddy` | `eurocrm-caddy` | 80, 443 | Reverse proxy with automatic HTTPS |
 
-Traffic flows: browser → nginx:80 → app:3000
+Traffic flows: browser → caddy:443 → app:3000
+
+### HTTPS
+
+1. Point the DNS record of your domain at the server.
+2. Open ports 80 and 443 in the server's firewall.
+3. Set the domain in `.env`, without `https://`, and start the containers:
+
+   ```env
+   DOMAIN=crm.example.com
+   ```
+
+   ```bash
+   docker compose up --build -d
+   ```
+
+Caddy gets a certificate from Let's Encrypt or ZeroSSL within about a minute, renews it, and redirects http to https. If that does not work, `docker logs eurocrm-caddy` shows why; usually the DNS record or the firewall. The certificates are kept in the `caddy_data` volume.
+
+Browsers remember for a year that the domain uses HTTPS, so do not go back to http on it.
+
+**Without a domain**, Caddy serves plain http on port 80. That only works properly on `localhost`: on any other address, browsers drop the session cookie, so people are signed out when they reload the page.
+
+**If something else already provides HTTPS** and uses these ports, start only the app with `docker compose up --build -d app`, forward to `127.0.0.1:3000`, and set `NEXT_PUBLIC_APP_URL` instead of `DOMAIN`. Your proxy must set `X-Forwarded-For` to the visitor's address.
+
+The configuration is in `docker/Caddyfile`.
 
 ### Campaign sending
 
 Campaigns are sent by a background worker inside the `app` process, so there is no extra service to run. The app must run as a long-lived server; serverless hosting does not work. Several `app` containers can share one database. See [Campaigns](./features/campaigns.md#sending).
-
-### nginx configuration
-
-The nginx configuration is at `docker/nginx.conf`. For production with HTTPS, update the nginx config to add SSL certificates and redirect HTTP to HTTPS.
 
 ### Upgrading from MongoDB 7
 
@@ -157,7 +178,7 @@ docker exec eurocrm-mongo sh -c 'mongosh --quiet \
 
 # 2. Start 9.0, then the app
 docker compose up -d --wait mongo
-docker compose up --build -d
+docker compose up --build -d --remove-orphans
 ```
 
 Once you are happy with 9.0, enable its new features. Afterwards you can no longer go back to 8.0 without a backup:
@@ -219,7 +240,7 @@ The application will listen on port 3000 by default.
 
 After starting the application for the first time:
 
-1. Navigate to `http://your-domain.com/register`
+1. Navigate to `https://your-domain.com/register`
 2. Create the first account — this user becomes the organization admin
 3. Log in and configure:
    - **Settings → Pipelines**: Create your sales pipeline with stages
@@ -252,8 +273,8 @@ Before going live:
 
 - [ ] Set strong, unique values for `JWT_SECRET`, `JWT_REFRESH_SECRET`, and `ENCRYPTION_KEY`
 - [ ] Set `NODE_ENV=production`
-- [ ] Set `NEXT_PUBLIC_APP_URL` to the actual public domain (used in email tracking links)
-- [ ] Configure HTTPS via nginx or a load balancer
+- [ ] Without `DOMAIN`: set `NEXT_PUBLIC_APP_URL` to the public address (used in email tracking links)
+- [ ] Set `DOMAIN` to turn on [HTTPS](#https), or provide HTTPS another way
 - [ ] Set MongoDB password to something strong (not `changeme`)
 - [ ] Enable MongoDB authentication (`authSource=admin` in connection string)
 - [ ] Set up MongoDB backups
@@ -269,12 +290,14 @@ Before going live:
 # Pull latest code
 git pull
 
-# Rebuild containers
-docker compose up --build -d
+# Rebuild containers. --remove-orphans removes those an update no longer uses
+docker compose up --build -d --remove-orphans
 
 # Or for dev:
 docker compose -f docker-compose.dev.yml up --build
 ```
+
+Older versions used nginx instead of Caddy. Without `--remove-orphans`, the old nginx container keeps port 80 and Caddy cannot start. Changes you made to `docker/nginx.conf` have to be moved to `docker/Caddyfile`.
 
 There is no database migration tooling — Mongoose applies schema changes when documents are next read or written. Index changes may require a one-time `db.collection.reIndex()` in the MongoDB shell.
 
@@ -285,6 +308,9 @@ There is no database migration tooling — Mongoose applies schema changes when 
 ```bash
 # View app logs
 docker logs eurocrm-app -f
+
+# View Caddy logs (certificates)
+docker logs eurocrm-caddy -f
 
 # View MongoDB logs
 docker logs eurocrm-mongo -f

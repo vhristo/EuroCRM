@@ -158,7 +158,7 @@ eurocrm/
 ├── docker/
 │   ├── Dockerfile
 │   ├── Dockerfile.dev
-│   └── nginx.conf
+│   └── Caddyfile
 ├── tailwind.config.ts
 ├── next.config.ts
 └── .env.example
@@ -359,7 +359,7 @@ docker compose -f docker-compose.dev.yml up
 docker compose up --build
 ```
 
-Services: `app` (Next.js), `mongo` (MongoDB 9), `nginx` (reverse proxy + SSL)
+Services: `app` (Next.js), `mongo` (MongoDB 9), `caddy` (reverse proxy + automatic HTTPS)
 
 ---
 
@@ -370,6 +370,7 @@ Services: `app` (Next.js), `mongo` (MongoDB 9), `nginx` (reverse proxy + SSL)
 NODE_ENV=development
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 NEXT_PUBLIC_APP_NAME=EuroCRM
+DOMAIN=                       # Production with Docker only: turns on HTTPS
 
 # MongoDB
 MONGODB_URI=mongodb://mongo:27017/eurocrm

@@ -1,0 +1,39 @@
+# SITE_ADDRESS comes from docker-compose.yml. With a domain, Caddy gets a
+# certificate by itself, renews it, and redirects http to https. Without one it
+# is ":80": plain http for any address.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# Browsers remember this for a year. Not for localhost, where it would also
+	# break other projects that use http.
+	@public_https {
+		protocol https
+		not host localhost
+	}
+	header @public_https Strict-Transport-Security "max-age=31536000"
+
+	header {
+		X-Frame-Options "SAMEORIGIN"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self';"
+		-Server
+	}
+
+	request_body {
+		max_size 10MB
+	}
+
+	handle /health {
+		respond "ok"
+	}
+
+	handle {
+		# Sets X-Forwarded-For to the visitor's address and ignores what they claim
+		reverse_proxy app:3000 {
+			# Requests wait while an update restarts the app, instead of failing
+			lb_try_duration 15s
+		}
+	}
+}
