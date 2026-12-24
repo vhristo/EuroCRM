@@ -23,6 +23,10 @@ out
 # Not needed at build time
 docs
 skills
+tests
+scripts
+test-results
+.github
 docker-compose*.yml
 README.md
 LICENSE

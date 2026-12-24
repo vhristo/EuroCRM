@@ -152,6 +152,7 @@ eurocrm/
 │   └── constants.ts
 ├── instrumentation.ts               # Starts the background campaign worker (lib/campaigns)
 ├── proxy.ts                         # Next.js route protection (formerly middleware.ts)
+├── tests/e2e/                       # End-to-end tests, run on every pull request
 ├── docker-compose.yml
 ├── docker-compose.dev.yml
 ├── docker/
@@ -432,6 +433,9 @@ pnpm lint
 
 # Build
 pnpm build
+
+# End-to-end tests (need a build and MongoDB, see tests/e2e/README.md)
+pnpm test:e2e
 
 # Docker dev
 docker compose -f docker-compose.dev.yml up --build

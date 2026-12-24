@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Provider } from 'react-redux'
 import { ThemeProvider, createTheme, CssBaseline } from '@mui/material'
 import { makeStore } from '@/store'
+import EmotionRegistry from './EmotionRegistry'
 
 const theme = createTheme({
   palette: {
@@ -35,10 +36,12 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <Provider store={store}>
-      <ThemeProvider theme={theme}>
-        <CssBaseline />
-        {children}
-      </ThemeProvider>
+      <EmotionRegistry>
+        <ThemeProvider theme={theme}>
+          <CssBaseline />
+          {children}
+        </ThemeProvider>
+      </EmotionRegistry>
     </Provider>
   )
 }

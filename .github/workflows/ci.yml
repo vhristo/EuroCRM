@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      # The same name, version and login as in docker-compose.dev.yml: the test
+      # defaults work, and `pnpm verify` runs mongosh inside the container.
+      mongo:
+        image: mongo:9.0
+        env:
+          MONGO_INITDB_ROOT_USERNAME: admin
+          MONGO_INITDB_ROOT_PASSWORD: changeme
+        ports:
+          - 27017:27017
+        options: >-
+          --name eurocrm-mongo-dev
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 })'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      # Chrome is installed on GitHub's runners
+      PLAYWRIGHT_CHANNEL: chrome
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.13.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm lint
+      - run: pnpm build
+      # After the build, which generates the route types
+      - run: pnpm type-check
+
+      - name: End-to-end tests
+        run: pnpm test:e2e
+
+      - name: Company isolation checks
+        env:
+          MONGODB_URI: mongodb://admin:changeme@127.0.0.1:27017/eurocrm?authSource=admin
+          JWT_SECRET: ci_jwt_secret_with_at_least_32_characters
+          JWT_REFRESH_SECRET: ci_refresh_secret_with_at_least_32_chars
+          ENCRYPTION_KEY: ci_encryption_key_32_characters_
+          SHOTS: test-results/verify-ui
+        run: |
+          PORT=3005 HOSTNAME=127.0.0.1 node .next/standalone/server.js > test-results/verify-app.log 2>&1 &
+          curl --silent --fail --output /dev/null --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:3005/login
+          pnpm verify
+          # Browsers accept the Secure session cookie over http only for localhost
+          BASE_URL=http://localhost:3005 pnpm verify:ui
+
+      - name: Keep logs and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: test-results
+          retention-days: 7
