@@ -30,7 +30,7 @@ import {
 } from '@/store/api/campaignsApi'
 import { useAppDispatch } from '@/store/hooks'
 import { addNotification } from '@/store/slices/uiSlice'
-import { formatDate } from '@/utils/formatters'
+import { formatDate, formatDateTime } from '@/utils/formatters'
 import { getApiErrorMessage } from '@/utils/apiError'
 import type { ICampaign } from '@/types/campaign'
 
@@ -153,14 +153,22 @@ export function CampaignList() {
       field: 'status',
       headerName: 'Status',
       width: 110,
-      renderCell: (params: GridRenderCellParams<ICampaign, string>) => (
-        <Chip
-          label={params.value}
-          size="small"
-          color={STATUS_COLOR[params.value as ICampaign['status']] ?? 'default'}
-          variant="outlined"
-          sx={{ textTransform: 'capitalize' }}
-        />
+      renderCell: ({ row }: GridRenderCellParams<ICampaign, string>) => (
+        <Tooltip
+          title={
+            row.status === 'scheduled' && row.scheduledAt
+              ? `Starts on ${formatDateTime(row.scheduledAt)}`
+              : ''
+          }
+        >
+          <Chip
+            label={row.status}
+            size="small"
+            color={STATUS_COLOR[row.status] ?? 'default'}
+            variant="outlined"
+            sx={{ textTransform: 'capitalize' }}
+          />
+        </Tooltip>
       ),
     },
     {

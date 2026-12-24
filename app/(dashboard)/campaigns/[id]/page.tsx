@@ -27,21 +27,25 @@ import EditIcon from '@mui/icons-material/Edit'
 import DeleteIcon from '@mui/icons-material/Delete'
 import PreviewIcon from '@mui/icons-material/Visibility'
 import EmailIcon from '@mui/icons-material/Email'
+import ScheduleIcon from '@mui/icons-material/Schedule'
+import EventBusyIcon from '@mui/icons-material/EventBusy'
 import {
   useGetCampaignQuery,
   useDeleteCampaignMutation,
   useSendCampaignMutation,
   usePauseCampaignMutation,
+  useCancelCampaignScheduleMutation,
   usePreviewCampaignMutation,
   useTestCampaignMutation,
   useGetCampaignRecipientsQuery,
 } from '@/store/api/campaignsApi'
 import { useAppDispatch } from '@/store/hooks'
 import { addNotification } from '@/store/slices/uiSlice'
-import { formatDate } from '@/utils/formatters'
+import { formatDate, formatDateTime } from '@/utils/formatters'
 import { getApiErrorMessage } from '@/utils/apiError'
 import { CampaignForm } from '@/components/campaigns/CampaignForm'
 import { CampaignStats } from '@/components/campaigns/CampaignStats'
+import { ScheduleDialog } from '@/components/campaigns/ScheduleDialog'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import {
   GridColDef,
@@ -74,8 +78,20 @@ const RECIPIENT_STATUS_COLOR: Record<
   failed: 'error',
 }
 
-/** Progress while sending; afterwards opens and clicks still trickle in. */
-const POLL_MS: Partial<Record<ICampaign['status'], number>> = { sending: 3000, sent: 30000 }
+/**
+ * Progress while sending, and the start of a scheduled campaign. Afterwards opens
+ * and clicks still trickle in.
+ */
+const POLL_MS: Partial<Record<ICampaign['status'], number>> = {
+  scheduled: 10000,
+  sending: 3000,
+  sent: 30000,
+}
+
+const SEND_LABEL: Partial<Record<ICampaign['status'], string>> = {
+  scheduled: 'Send Now',
+  paused: 'Resume',
+}
 
 export default function CampaignDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -85,6 +101,7 @@ export default function CampaignDetailPage() {
   const [activeTab, setActiveTab] = useState(0)
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [scheduleOpen, setScheduleOpen] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [recipientPagination, setRecipientPagination] = useState<GridPaginationModel>({
     page: 0,
@@ -106,6 +123,7 @@ export default function CampaignDetailPage() {
 
   const [sendCampaign, { isLoading: isSending }] = useSendCampaignMutation()
   const [pauseCampaign, { isLoading: isPausing }] = usePauseCampaignMutation()
+  const [cancelSchedule, { isLoading: isCancelling }] = useCancelCampaignScheduleMutation()
   const [deleteCampaign, { isLoading: isDeleting }] = useDeleteCampaignMutation()
   const [previewCampaign, { isLoading: isPreviewing, data: previewData }] =
     usePreviewCampaignMutation()
@@ -138,6 +156,21 @@ export default function CampaignDetailPage() {
       dispatch(addNotification({ type: 'success', message: 'Campaign paused' }))
     } catch {
       dispatch(addNotification({ type: 'error', message: 'Failed to pause campaign' }))
+    }
+  }
+
+  const handleCancelSchedule = async () => {
+    if (!campaign) return
+    try {
+      await cancelSchedule(campaign.id).unwrap()
+      dispatch(addNotification({ type: 'success', message: 'Schedule cancelled' }))
+    } catch (error: unknown) {
+      dispatch(
+        addNotification({
+          type: 'error',
+          message: getApiErrorMessage(error, 'Failed to cancel the schedule'),
+        })
+      )
     }
   }
 
@@ -238,7 +271,8 @@ export default function CampaignDetailPage() {
   }
 
   const canEdit = ['draft', 'paused'].includes(campaign.status)
-  const canSend = ['draft', 'paused'].includes(campaign.status)
+  const canSend = ['draft', 'scheduled', 'paused'].includes(campaign.status)
+  const canSchedule = ['draft', 'scheduled'].includes(campaign.status)
   const canPause = campaign.status === 'sending'
   const canDelete = campaign.status !== 'sending'
 
@@ -265,13 +299,25 @@ export default function CampaignDetailPage() {
         />
       </Box>
 
+      {campaign.status === 'scheduled' && campaign.scheduledAt && (
+        <Alert severity="info">
+          <div>Sending starts on {formatDateTime(campaign.scheduledAt)}.</div>
+          <div>
+            The recipients are chosen at that moment. To edit the campaign, cancel the schedule
+            first.
+          </div>
+        </Alert>
+      )}
+
       {campaign.lastError && (
-        <Alert severity={campaign.status === 'paused' ? 'error' : 'warning'}>
+        <Alert severity={campaign.status === 'sending' ? 'warning' : 'error'}>
           <div>{campaign.lastError}</div>
           <div>
             {campaign.status === 'paused'
               ? 'Sending is paused. Fix the problem, then press Resume to continue with the remaining recipients.'
-              : 'Trying again shortly.'}
+              : campaign.status === 'sending'
+                ? 'Trying again shortly.'
+                : 'Nobody received it. You can send or schedule it again.'}
           </div>
         </Alert>
       )}
@@ -285,7 +331,29 @@ export default function CampaignDetailPage() {
             onClick={handleSend}
             disabled={isSending}
           >
-            {isSending ? 'Starting...' : campaign.status === 'paused' ? 'Resume' : 'Send Campaign'}
+            {isSending ? 'Starting...' : SEND_LABEL[campaign.status] ?? 'Send Campaign'}
+          </Button>
+        )}
+
+        {canSchedule && (
+          <Button
+            variant="outlined"
+            startIcon={<ScheduleIcon />}
+            onClick={() => setScheduleOpen(true)}
+          >
+            {campaign.status === 'scheduled' ? 'Change Time' : 'Schedule'}
+          </Button>
+        )}
+
+        {campaign.status === 'scheduled' && (
+          <Button
+            variant="outlined"
+            color="warning"
+            startIcon={<EventBusyIcon />}
+            onClick={handleCancelSchedule}
+            disabled={isCancelling}
+          >
+            Cancel Schedule
           </Button>
         )}
 
@@ -509,6 +577,10 @@ export default function CampaignDetailPage() {
       </Dialog>
 
       {/* Delete confirm */}
+      {scheduleOpen && (
+        <ScheduleDialog campaign={campaign} onClose={() => setScheduleOpen(false)} />
+      )}
+
       <ConfirmDialog
         open={deleteOpen}
         title="Delete Campaign"

@@ -132,6 +132,9 @@ function campaignHandle(company, db, id) {
     _id,
     send: () => company.api('POST', `/api/campaigns/${id}/send`),
     pause: () => company.api('POST', `/api/campaigns/${id}/pause`),
+    schedule: (date) =>
+      company.api('POST', `/api/campaigns/${id}/schedule`, { scheduledAt: date.toISOString() }),
+    cancelSchedule: () => company.api('DELETE', `/api/campaigns/${id}/schedule`),
     get: async () => (await company.api('GET', `/api/campaigns/${id}`)).body,
     stored: () => campaigns.findOne({ _id }),
     recipients: () => recipients.find({ campaignId: _id }).toArray(),

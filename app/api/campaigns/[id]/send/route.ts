@@ -1,12 +1,14 @@
-import { randomUUID } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
 import { connectDB } from '@/lib/db'
-import { buildRecipientList } from '@/lib/campaignProcessor'
-import { LEASE_MS } from '@/lib/campaigns/delivery'
+import {
+  NO_EMAIL_CONFIG,
+  NO_RECIPIENTS,
+  startCampaign,
+  startUpdate,
+} from '@/lib/campaigns/start'
 import { wakeCampaignWorker } from '@/lib/campaigns/worker'
-import Campaign, { type ICampaignDocument } from '@/models/Campaign'
-import CampaignRecipient from '@/models/CampaignRecipient'
+import Campaign from '@/models/Campaign'
 import EmailConfig from '@/models/EmailConfig'
 
 type RouteContext = { params: Promise<{ id: string }> }
@@ -32,21 +34,13 @@ export async function POST(req: NextRequest, context: RouteContext) {
 
     const config = await EmailConfig.exists({ organizationId: auth.organizationId })
     if (!config) {
-      return NextResponse.json(
-        { error: 'No email configuration found. Configure SMTP in Settings.' },
-        { status: 422 }
-      )
-    }
-
-    const start = {
-      $set: { status: 'sending', 'delivery.startedAt': new Date() },
-      $unset: { lastError: '', 'delivery.nextRunAt': '', 'delivery.connectionFailures': '' },
+      return NextResponse.json({ error: NO_EMAIL_CONFIG }, { status: 422 })
     }
 
     if (campaign.status === 'paused') {
       // Recipients already exist, and a batch may still be finishing its last
       // email, so leave any lease alone.
-      const resumed = await Campaign.updateOne({ ...scope, status: 'paused' }, start)
+      const resumed = await Campaign.updateOne({ ...scope, status: 'paused' }, startUpdate())
       if (resumed.matchedCount === 0) return conflict()
 
       wakeCampaignWorker()
@@ -56,63 +50,14 @@ export async function POST(req: NextRequest, context: RouteContext) {
       })
     }
 
-    // Lock the draft while its recipient list is built, so that a double click
-    // cannot build it twice. The lock expires by itself if we crash.
-    const owner = randomUUID()
-    const locked: ICampaignDocument | null = await Campaign.findOneAndUpdate(
-      {
-        ...scope,
-        status: 'draft',
-        $or: [{ 'delivery.leaseUntil': null }, { 'delivery.leaseUntil': { $lt: new Date() } }],
-      },
-      {
-        $set: {
-          'delivery.leaseOwner': owner,
-          'delivery.leaseUntil': new Date(Date.now() + LEASE_MS),
-        },
-      },
-      { returnDocument: 'after' }
-    )
-    if (!locked) return conflict()
-
-    const lock = { ...scope, status: 'draft', 'delivery.leaseOwner': owner }
-    const unlock = { 'delivery.leaseOwner': '', 'delivery.leaseUntil': '' }
-
-    try {
-      // Leftovers of an attempt that never started sending
-      await CampaignRecipient.deleteMany({
-        campaignId: id,
-        organizationId: auth.organizationId,
-      })
-      const totalRecipients = await buildRecipientList(
-        id,
-        auth.organizationId,
-        locked.recipientFilter
-      )
-
-      if (totalRecipients === 0) {
-        await Campaign.updateOne(lock, { $unset: unlock })
-        return NextResponse.json(
-          { error: 'No contacts match the recipient filter, or all of them have no email address or are unsubscribed' },
-          { status: 422 }
-        )
-      }
-
-      const started = await Campaign.updateOne(lock, {
-        $set: {
-          ...start.$set,
-          stats: { totalRecipients, sent: 0, opened: 0, clicked: 0, failed: 0, unsubscribed: 0 },
-        },
-        $unset: { ...start.$unset, ...unlock },
-      })
-      if (started.matchedCount === 0) return conflict()
-
-      wakeCampaignWorker()
-      return NextResponse.json({ success: true, totalRecipients })
-    } catch (error: unknown) {
-      await Campaign.updateOne(lock, { $unset: unlock }).catch(() => undefined)
-      throw error
+    const result = await startCampaign(id, auth.organizationId)
+    if (result.status === 'conflict') return conflict()
+    if (result.status === 'no-recipients') {
+      return NextResponse.json({ error: NO_RECIPIENTS }, { status: 422 })
     }
+
+    wakeCampaignWorker()
+    return NextResponse.json({ success: true, totalRecipients: result.totalRecipients })
   } catch (error: unknown) {
     console.error('[POST /api/campaigns/[id]/send]', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
@@ -121,7 +66,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
 
 function conflict() {
   return NextResponse.json(
-    { error: 'Only draft or paused campaigns can be started' },
+    { error: 'Only draft, scheduled or paused campaigns can be started' },
     { status: 409 }
   )
 }

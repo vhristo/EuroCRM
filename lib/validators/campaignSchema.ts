@@ -13,10 +13,20 @@ export const CreateCampaignSchema = z.object({
   htmlBody: z.string().min(1, 'Email body is required'),
   textBody: z.string().optional(),
   recipientFilter: RecipientFilterSchema.default({}),
-  scheduledAt: z.string().datetime().optional(),
 })
 
 export const UpdateCampaignSchema = toUpdateSchema(CreateCampaignSchema)
+
+const YEAR_MS = 366 * 24 * 60 * 60 * 1000
+
+export const ScheduleCampaignSchema = z.object({
+  scheduledAt: z
+    .string()
+    .datetime()
+    .transform((value) => new Date(value))
+    .refine((date) => date.getTime() > Date.now(), 'Choose a time in the future')
+    .refine((date) => date.getTime() < Date.now() + YEAR_MS, 'Choose a time within a year'),
+})
 
 /** Form state: fields with a default may still be missing. */
 export type CampaignFormValues = z.input<typeof CreateCampaignSchema>

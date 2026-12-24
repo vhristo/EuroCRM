@@ -34,6 +34,7 @@ attached as an artifact.
 |---|---|
 | `campaign-delivery` | Everyone gets each email once; pausing, retries and mail server errors |
 | `campaign-recovery` | Crashes while sending, two app servers at once, MongoDB starting late |
+| `campaign-schedule` | Starting on time, cancelling, downtime, two app servers at once |
 | `email-tracking` | Opens and clicks |
 | `unsubscribe` | Links, one-click headers, resubscribing |
 | `gdpr` | The export is complete, and nothing personal is left after an erasure |
