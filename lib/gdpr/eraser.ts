@@ -143,7 +143,7 @@ export async function anonymizeContact(
           },
         },
       },
-      { $unset: ['textBody', 'errorMessage'] },
+      { $unset: ['textBody', 'errorMessage', 'formReplyKey'] },
     ],
     { updatePipeline: true }
   )

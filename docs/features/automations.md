@@ -48,7 +48,7 @@ Workflows run **fire-and-forget** from the API route that triggered them. Errors
 | `deal_won` | A deal's status is set to `won` |
 | `deal_lost` | A deal's status is set to `lost` |
 | `contact_created` | A new contact is created |
-| `lead_created` | A new lead is created |
+| `lead_created` | A new lead is created in the app. Leads from web forms fire `form_submitted` instead |
 | `lead_converted` | A lead is converted to a contact and deal |
 | `activity_completed` | An activity is marked as done |
 | `form_submitted` | A public web form is submitted (creates a lead) |
@@ -82,6 +82,10 @@ Conditions filter whether the workflow should execute for a given entity. All co
 ### Special Field: `previousStage`
 
 For `deal_stage_changed` triggers, use `field: "previousStage"` to match against the stage the deal moved **from**.
+
+### Conditions for Web Forms
+
+A `form_submitted` workflow runs for every web form. Use `field: "form.name"` to limit it to one. All fields of the new lead, and `answers.<field name>`, can be used too.
 
 ### Example Conditions
 
@@ -118,13 +122,35 @@ Creates an activity linked to the triggering entity.
 
 ### `send_email`
 
-Sends an email (requires SMTP configuration). Template variables are supported.
+Sends an email through the SMTP server from **Settings**. It appears on the Email page and in the contact's history, like an email sent by hand, with the creator of the workflow as the sender.
 
 | Config Field | Type | Required | Description |
 |---|---|---|---|
-| `to` | string | Yes | Recipient address (supports template variables, e.g., `{{email}}`) |
+| `to` | string | Yes | One address, or a template variable (see below) |
 | `subject` | string | Yes | Email subject (supports template variables) |
-| `body` | string | No | Email body (supports template variables) |
+| `body` | string | Yes | Plain text (supports template variables). HTML is shown as text |
+
+| Recipient | `to` |
+|---|---|
+| The contact, the lead, or whoever submitted a form | `{{email}}` |
+| The contact of a deal or activity | `{{contact.email}}` |
+| Always the same person, such as a colleague | `sales@example.com` |
+
+- **Unsubscribed addresses are skipped.** The only exception is a reply to a web form, sent to the address entered in it.
+- A skipped email is not a failure. The execution log says why it was skipped.
+- A failed email is not retried. The execution log says that it failed, and the Email page has the answer of the mail server.
+- In emails, `{{value}}` of a deal is an amount such as `1.234,56 €`.
+- These emails contain no unsubscribe link. Use [campaigns](./campaigns.md) for marketing.
+
+#### Replies to web forms
+
+Anyone can enter someone else's address in a public form. Emails to an address from the form are therefore limited:
+
+- Each address gets the same reply once per day (UTC).
+- A company sends at most 100 replies per hour.
+- Answers that contain a web address, such as `https://…` or `example.com`, are left out of the reply.
+
+Avoid repeating long answers such as `{{notes}}` in a reply. Emails to a fixed address have no limits and contain everything that was entered.
 
 ### `update_field`
 
@@ -196,6 +222,9 @@ Template variables substitute entity field values into string configs. Use `{{fi
 | `{{name}}` | Lead's name |
 | `{{source}}` | Lead's source |
 | `{{subject}}` | Activity's subject |
+| `{{contact.firstName}}` | Only in `send_email`: the contact of a deal or activity. Also `lastName`, `email`, `phone`, `company`, `jobTitle`, `country`, `city` |
+| `{{form.name}}` | Only for `form_submitted`: name of the web form. Also `form.id`, `form.slug` |
+| `{{answers.budget}}` | Only for `form_submitted`: what was entered in the form field named `budget` |
 
 Unmatched variables are replaced with an empty string.
 
@@ -234,6 +263,7 @@ Every workflow run creates a `WorkflowExecution` document.
 | `action` | Action type string |
 | `success` | Whether this action succeeded |
 | `error` | Error message if the action failed |
+| `skipped` | Why there was nothing to do, for example because the recipient has unsubscribed |
 
 ### TTL
 

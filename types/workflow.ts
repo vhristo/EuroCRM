@@ -61,6 +61,6 @@ export interface IWorkflowExecution {
   entityType: string
   entityId: string
   status: 'success' | 'partial_failure' | 'failure'
-  results: { action: string; success: boolean; error?: string }[]
+  results: { action: string; success: boolean; error?: string; skipped?: string }[]
   executedAt: string
 }

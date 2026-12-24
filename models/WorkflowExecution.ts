@@ -5,6 +5,8 @@ export interface IWorkflowExecutionResult {
   action: string
   success: boolean
   error?: string
+  /** Why there was nothing to do. Not a failure. */
+  skipped?: string
 }
 
 export interface IWorkflowExecutionDocument
@@ -26,6 +28,7 @@ const executionResultSchema = new Schema<IWorkflowExecutionResult>(
     action: { type: String, required: true },
     success: { type: Boolean, required: true },
     error: { type: String },
+    skipped: { type: String },
   },
   { _id: false }
 )

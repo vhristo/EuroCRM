@@ -1,7 +1,7 @@
 import { connectDB } from '@/lib/db'
 import Workflow from '@/models/Workflow'
 import WorkflowExecution from '@/models/WorkflowExecution'
-import type { IWorkflowCondition, WorkflowTrigger } from '@/types/workflow'
+import type { IWorkflowCondition, IWorkflowExecution, WorkflowTrigger } from '@/types/workflow'
 import { executeAction } from './actions'
 
 export interface WorkflowContext {
@@ -40,9 +40,9 @@ export async function evaluateWorkflows(
     if (!conditionsPass) continue
 
     // Execute all actions sequentially
-    const results: { action: string; success: boolean; error?: string }[] = []
+    const results: IWorkflowExecution['results'] = []
 
-    for (const action of workflow.actions) {
+    for (const [actionIndex, action] of workflow.actions.entries()) {
       const actionConfig =
         action.config instanceof Map
           ? Object.fromEntries(action.config)
@@ -51,13 +51,20 @@ export async function evaluateWorkflows(
       const result = await executeAction(
         { type: action.type, config: actionConfig },
         entity,
-        { organizationId, trigger }
+        {
+          organizationId,
+          trigger,
+          workflowId: String(workflow._id),
+          actionIndex,
+          createdBy: String(workflow.createdBy),
+        }
       )
 
       results.push({
         action: action.type,
         success: result.success,
         error: result.error,
+        skipped: result.skipped,
       })
     }
 
@@ -173,5 +180,7 @@ function resolveEntityType(trigger: WorkflowTrigger): string {
   if (trigger.startsWith('contact_')) return 'contact'
   if (trigger.startsWith('lead_')) return 'lead'
   if (trigger.startsWith('activity_')) return 'activity'
+  // A form creates a lead
+  if (trigger === 'form_submitted') return 'lead'
   return 'unknown'
 }

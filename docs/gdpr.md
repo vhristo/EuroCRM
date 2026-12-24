@@ -45,7 +45,7 @@ The export includes:
 | `deals` | All deals linked to the contact |
 | `activities` | All activities linked to the contact or to those deals |
 | `leads` | Leads with the person's address, including the one the contact was converted from |
-| `emails` | Individual emails sent to the person: content, status, and opens and clicks with IP address and browser |
+| `emails` | Individual emails sent to the person, and automatic emails to colleagues about them: content, status, and opens and clicks with IP address and browser |
 | `campaigns` | Campaigns the person was a recipient of: name, subject, status, and when it was sent, opened, clicked or unsubscribed from |
 | `campaignSubscriptions` | Each known address, and when it unsubscribed from campaigns (`null` if it did not) |
 | `dataRequests` | Earlier exports and erasure requests, with dates |

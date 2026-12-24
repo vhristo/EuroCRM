@@ -79,7 +79,11 @@ export async function findPersonRecords(organizationId: string, contactId: strin
     leadFilter,
     emailMessageFilter: {
       organizationId,
-      $or: [{ contactId }, { to: { $in: emails }, contactId: notOtherContacts }],
+      $or: [
+        { contactId },
+        { to: { $in: emails }, contactId: notOtherContacts },
+        { leadId: { $in: leads.map(({ _id }) => _id) } },
+      ],
     },
     campaignRecipientFilter: {
       organizationId,

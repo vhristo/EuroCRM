@@ -173,11 +173,12 @@ export default function ActionBuilder({ actions, onChange, errors }: ActionBuild
                   label="To (email or {{email}} placeholder)"
                   value={getConfigValue(action, 'to')}
                   onChange={(e) => handleConfigChange(index, 'to', e.target.value)}
+                  helperText="Contacts, leads and forms: {{email}}. Deals and activities: {{contact.email}}. Or a fixed address, such as a colleague's."
                 />
                 <TextField
                   size="small"
                   fullWidth
-                  label="Subject"
+                  label="Subject (supports {{field}} placeholders)"
                   value={getConfigValue(action, 'subject')}
                   onChange={(e) => handleConfigChange(index, 'subject', e.target.value)}
                 />
@@ -189,6 +190,7 @@ export default function ActionBuilder({ actions, onChange, errors }: ActionBuild
                   label="Body (supports {{field}} placeholders)"
                   value={getConfigValue(action, 'body')}
                   onChange={(e) => handleConfigChange(index, 'body', e.target.value)}
+                  helperText="Plain text. Contacts who have unsubscribed are skipped, except when this answers a form they have just sent."
                 />
               </Box>
             )}
