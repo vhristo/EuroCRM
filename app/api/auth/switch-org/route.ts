@@ -41,7 +41,9 @@ export async function POST(req: NextRequest) {
     }
 
     const user = await User.findById(auth.userId)
-    if (!user) return unauthorizedResponse()
+    // An access token from before a password change must not start a new session.
+    // Clients answer the 401 with a refresh, which works for sessions still valid.
+    if (!user || user.sessionVersion !== auth.sessionVersion) return unauthorizedResponse()
 
     // Rotating the old refresh token here is hygiene, not the security boundary
     // — the membership check above is. So a cookie that has already been rotated
@@ -49,7 +51,9 @@ export async function POST(req: NextRequest) {
     const currentToken = req.cookies.get('refreshToken')?.value
     const consumeHash = currentToken ? await hashToken(currentToken) : undefined
 
-    const { accessToken, refreshToken } = await issueSession(user, membership, { consumeHash })
+    const session = await issueSession(user, membership, { consumeHash })
+    if (!session) return unauthorizedResponse()
+    const { accessToken, refreshToken } = session
     const organizations = await listOrganizations(auth.userId)
 
     const response = NextResponse.json(

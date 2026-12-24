@@ -12,6 +12,8 @@ const AuthPayloadSchema = z.object({
   organizationId: z.string(),
   email: z.string(),
   role: z.string(),
+  // Missing in tokens issued before this field existed
+  sessionVersion: z.number().default(0),
 })
 
 export type AuthPayload = z.infer<typeof AuthPayloadSchema>

@@ -42,6 +42,7 @@ export interface SessionUserDoc {
   email: string
   firstName: string
   lastName: string
+  sessionVersion: number
 }
 
 /**
@@ -130,17 +131,22 @@ export async function listOrganizations(userId: string): Promise<OrganizationSum
  * best-effort: callers that need single-use consumption to be atomic (the
  * refresh route) must do the matched `$pull` themselves before calling this.
  * Expired hashes are pruned on every call, since nothing else prunes them.
+ *
+ * Returns null when the user's sessions were ended (see `User.sessionVersion`)
+ * after `user` was read. Otherwise a sign-in or refresh that overlaps a password
+ * change would add a session that survives it.
  */
 export async function issueSession(
   user: SessionUserDoc,
   membership: IMembershipDocument,
   opts: { consumeHash?: string } = {}
-): Promise<{ accessToken: string; refreshToken: string; payload: AuthPayload }> {
+): Promise<{ accessToken: string; refreshToken: string; payload: AuthPayload } | null> {
   const payload: AuthPayload = {
     userId: user._id.toString(),
     organizationId: membership.organizationId.toString(),
     email: user.email,
     role: membership.role,
+    sessionVersion: user.sessionVersion,
   }
 
   const accessToken = signAccessToken(payload)
@@ -156,13 +162,17 @@ export async function issueSession(
     { $pull: { refreshTokens: { $or: staleConditions } } }
   )
 
-  await User.updateOne(
-    { _id: user._id },
+  const stored = await User.updateOne(
+    {
+      _id: user._id,
+      sessionVersion: user.sessionVersion === 0 ? { $in: [0, null] } : user.sessionVersion,
+    },
     {
       $push: { refreshTokens: { tokenHash, expiresAt: getRefreshExpiry() } },
       $set: { lastOrganizationId: membership.organizationId },
     }
   )
+  if (stored.matchedCount === 0) return null
 
   return { accessToken, refreshToken, payload }
 }

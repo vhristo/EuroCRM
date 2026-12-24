@@ -46,7 +46,12 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const { accessToken, refreshToken } = await issueSession(user, membership)
+    const session = await issueSession(user, membership)
+    // The password was changed since it was checked above
+    if (!session) {
+      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 })
+    }
+    const { accessToken, refreshToken } = session
     await User.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } })
 
     const organizations = await listOrganizations(user._id.toString())
