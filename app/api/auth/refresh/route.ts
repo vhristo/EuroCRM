@@ -76,7 +76,9 @@ export async function POST(req: NextRequest) {
 
     // Role is always re-read from the membership, never carried over from the
     // token, so role changes take effect within one access-token lifetime.
-    const { accessToken, refreshToken } = await issueSession(user, membership)
+    const session = await issueSession(user, membership)
+    if (!session) return unauthorized('Session ended')
+    const { accessToken, refreshToken } = session
     const organizations = await listOrganizations(user._id.toString())
 
     const response = NextResponse.json(

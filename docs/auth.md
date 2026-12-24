@@ -56,7 +56,8 @@ Email addresses are globally unique, so the same address cannot register twice. 
   "userId": "65f3a1b2c3d4e5f6a7b8c9d2",
   "organizationId": "65f3a1b2c3d4e5f6a7b8c9d1",
   "email": "anna@acme.de",
-  "role": "manager"
+  "role": "manager",
+  "sessionVersion": 0
 }
 ```
 
@@ -103,6 +104,12 @@ Email addresses are globally unique, so the same address cannot register twice. 
 Refresh tokens are hashed (SHA-256) before being stored in the user's `refreshTokens` array. This means if the database is compromised, raw refresh tokens are not exposed. Each token has an `expiresAt` date.
 
 Rotation is single-use: the refresh route matches the incoming hash and removes it in the same atomic operation, so a token cannot be redeemed twice. Expired hashes are pruned whenever a session is issued.
+
+### Password changes
+
+Changing the password (`PUT /api/settings/profile`) signs the user out everywhere else. It removes all stored refresh tokens, raises the user's `sessionVersion`, and sets a new refresh cookie for the browser that made the change.
+
+Tokens carry the `sessionVersion` they were issued for. A token with an older version cannot start a new session, so switching or creating an organization returns 401 and the client refreshes first. Access tokens are not checked against the database on other requests, so one issued before the change can still read and write data until it expires (15 minutes by default).
 
 ---
 

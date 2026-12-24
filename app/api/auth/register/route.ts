@@ -55,7 +55,9 @@ export async function POST(req: NextRequest) {
       role: 'admin',
     })
 
-    const { accessToken, refreshToken } = await issueSession(user, membership)
+    const session = await issueSession(user, membership)
+    if (!session) throw new Error('Could not start a session for a new user')
+    const { accessToken, refreshToken } = session
     const organizations = await listOrganizations(user._id.toString())
 
     const response = NextResponse.json(

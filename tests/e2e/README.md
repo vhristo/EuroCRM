@@ -38,6 +38,7 @@ attached as an artifact.
 | `unsubscribe` | Links, one-click headers, resubscribing |
 | `gdpr` | The export is complete, and nothing personal is left after an erasure |
 | `records` | Updates, custom fields, workflows, web forms, access without a login |
+| `sessions` | A password change signs out every other session |
 | `pages` | Every page opens without errors; the pipeline board, forms and previews |
 
 Separation between companies is checked by [scripts/verify](../../scripts/verify/README.md).

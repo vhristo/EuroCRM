@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import { connectDB } from '@/lib/db'
 import { requireAuth, unauthorizedResponse } from '@/lib/auth'
+import { issueSession, resolveActiveMembership, setRefreshCookie } from '@/lib/session'
 import User from '@/models/User'
 
 const UpdateProfileSchema = z.object({
@@ -35,9 +36,28 @@ export async function PUT(req: NextRequest) {
     const valid = await bcrypt.compare(passwordParsed.data.currentPassword, user.passwordHash)
     if (!valid) return NextResponse.json({ error: 'Current password is incorrect' }, { status: 400 })
 
-    user.passwordHash = await bcrypt.hash(passwordParsed.data.newPassword, 12)
-    await user.save()
-    return NextResponse.json({ success: true })
+    // Ends every session, in the same write as the new password. Matching on the
+    // old hash makes the slower of two simultaneous changes fail.
+    const updated = await User.findOneAndUpdate(
+      { _id: auth.userId, passwordHash: user.passwordHash },
+      {
+        $set: {
+          passwordHash: await bcrypt.hash(passwordParsed.data.newPassword, 12),
+          refreshTokens: [],
+        },
+        $inc: { sessionVersion: 1 },
+      },
+      { returnDocument: 'after' }
+    )
+    if (!updated) return NextResponse.json({ error: 'Current password is incorrect' }, { status: 400 })
+
+    // Then starts a new one for this browser. Its old refresh token cannot be kept
+    // instead: the cookie is limited to /api/auth and is not sent here.
+    const response = NextResponse.json({ success: true })
+    const membership = await resolveActiveMembership(auth.userId, auth.organizationId)
+    const session = membership && (await issueSession(updated, membership))
+    if (session) setRefreshCookie(response, session.refreshToken)
+    return response
   }
 
   const parsed = UpdateProfileSchema.safeParse(body)

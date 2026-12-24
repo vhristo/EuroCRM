@@ -24,6 +24,11 @@ export interface IUser {
    */
   role?: 'admin' | 'manager' | 'sales_rep'
   refreshTokens: IRefreshToken[]
+  /**
+   * Goes up when all sessions must end, as on a password change. Tokens carry the
+   * version they were issued for. Missing on older accounts, which means 0.
+   */
+  sessionVersion: number
   /** Which organization to open on next login. A hint only, never an authorization input. */
   lastOrganizationId?: string
   /**
@@ -110,6 +115,10 @@ const userSchema = new Schema<IUserDocument>(
     refreshTokens: {
       type: [refreshTokenSchema],
       default: [],
+    },
+    sessionVersion: {
+      type: Number,
+      default: 0,
     },
     lastLoginAt: {
       type: Date,
