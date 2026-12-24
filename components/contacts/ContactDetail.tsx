@@ -42,10 +42,11 @@ import { ContactForm } from './ContactForm'
 import ActivityTimeline from '@/components/activities/ActivityTimeline'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { LoadingOverlay } from '@/components/shared/LoadingOverlay'
-import { ErasureConfirmDialog } from '@/components/settings/ErasureConfirmDialog'
+import { describeErasure, ErasureConfirmDialog } from '@/components/settings/ErasureConfirmDialog'
 import { formatCurrency, formatDate } from '@/utils/formatters'
 import { useAppSelector } from '@/store/hooks'
 import Link from 'next/link'
+import type { ConfirmErasureResponse } from '@/store/api/gdprApi'
 import type { IContact } from '@/types/contact'
 
 interface ContactDetailProps {
@@ -133,12 +134,10 @@ export function ContactDetail({ contact }: ContactDetailProps) {
     }
   }, [createRequest, contact.id])
 
-  const handleErasureSuccess = useCallback((anonymizedFields: string[]) => {
+  const handleErasureSuccess = useCallback((result: ConfirmErasureResponse) => {
     setErasureDialogOpen(false)
     setErasureRequestId(null)
-    setGdprSuccessMsg(
-      `Erasure completed. ${anonymizedFields.length} field groups have been anonymized.`
-    )
+    setGdprSuccessMsg(describeErasure(result))
   }, [])
 
   const initials =

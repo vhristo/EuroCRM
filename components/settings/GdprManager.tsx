@@ -31,8 +31,9 @@ import {
   useCreateDataRequestMutation,
   useListDataRequestsQuery,
   useLazyDownloadExportQuery,
+  type ConfirmErasureResponse,
 } from '@/store/api/gdprApi'
-import { ErasureConfirmDialog } from './ErasureConfirmDialog'
+import { describeErasure, ErasureConfirmDialog } from './ErasureConfirmDialog'
 import { formatDate } from '@/utils/formatters'
 import type { IContact } from '@/types/contact'
 import type { IDataRequest } from '@/types/gdpr'
@@ -110,16 +111,14 @@ export function GdprManager() {
   )
 
   const handleErasureSuccess = useCallback(
-    (anonymizedFields: string[]) => {
+    (result: ConfirmErasureResponse) => {
       setErasureDialogOpen(false)
       setErasurePendingRequestId(null)
-      setSuccessMessage(
-        `Erasure completed. ${anonymizedFields.length} field groups anonymized for ${selectedContact?.firstName} ${selectedContact?.lastName}.`
-      )
+      setSuccessMessage(describeErasure(result))
       setSelectedContact(null)
       setSearch('')
     },
-    [selectedContact]
+    []
   )
 
   const handleDownloadExisting = useCallback(

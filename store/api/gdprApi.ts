@@ -14,6 +14,8 @@ export interface ConfirmErasureInput {
 export interface ConfirmErasureResponse {
   success: true
   anonymizedFields: string[]
+  /** Other contacts with the same address, which were not erased. */
+  sameAddressContacts: number
   completedAt: string
 }
 
@@ -83,8 +85,13 @@ export const gdprApi = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, { id }) => [
         { type: 'DataRequest' as const, id },
         { type: 'DataRequest' as const, id: 'LIST' },
-        // Invalidate the contact so the UI reflects anonymized data
-        { type: 'Contact' as const, id: 'LIST' },
+        // Everything that can show the erased data
+        'Contact',
+        'Deal',
+        'Lead',
+        'Activity',
+        'Campaign',
+        'Email',
       ],
     }),
   }),

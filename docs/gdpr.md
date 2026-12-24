@@ -21,7 +21,7 @@ GDPR data requests are managed through the Settings → Privacy section of the U
 | `organizationId` | string | Owning organization |
 | `type` | `export` \| `erasure` | Type of request |
 | `contactId` | string | The contact this request is for |
-| `contactEmail` | string | Email of the contact at time of request (for audit purposes) |
+| `contactEmail` | string | Email of the contact at time of request; redacted by an erasure |
 | `status` | `pending` \| `processing` \| `completed` \| `failed` | Processing status |
 | `result.downloadUrl` | string | URL to download export data (export only) |
 | `result.exportData` | object | Raw export data (export only) |
@@ -105,15 +105,9 @@ Anonymizes all personally identifiable information (PII) for a contact. This ope
 | `firstName` | `"REDACTED"` |
 | `lastName` | `"REDACTED"` |
 | `email` | `"redacted-<contactId>@deleted.invalid"` |
-| `phone` | `null` |
-| `address` | `null` |
-| `notes` | `null` |
+| `phone`, `company`, `jobTitle`, `address`, `city`, `country`, `notes` | `null` |
 | `tags` | `[]` (empty array) |
-| `company` | `null` (if was set) |
-| `jobTitle` | `null` (if was set) |
-| `city` | `null` (if was set) |
-| `country` | `null` (if was set) |
-| `customFields` | `{}` (cleared, if was set) |
+| `customFields` | `{}` |
 
 #### Fields preserved
 
@@ -126,15 +120,31 @@ Business-relevant non-PII fields are preserved to maintain audit integrity:
 | `ownerId` | Assignment record |
 | `currency` | Business configuration |
 
-#### On linked Deals
+#### On other records
 
-The `contactId` reference is removed from all deals linked to this contact (`$unset`). Deal business data (title, value, stage, etc.) is preserved.
+Records count as the person's when they are linked to the contact, or when they carry an email address the contact has or had and do not belong to another contact.
 
-#### On linked Activities
+| Record | What happens |
+|---|---|
+| Linked deals | Unlinked. The person's name, email address and phone number are replaced with `[redacted]` in the title, notes, lost reason and text custom fields |
+| Linked activities | Unlinked, `description` replaced. The person's details are replaced in the `subject` |
+| Other activities on those deals | The person's details are replaced in `subject` and `description` |
+| Leads | Anonymized like the contact, including the lead the contact was converted from |
+| Sent emails | Address, subject and content redacted. IP addresses, browser details and clicked links are removed; only the times of opens and clicks remain |
+| Campaign recipients | Address redacted, statistics kept. A campaign still being sent skips the person |
+| Earlier data requests | Address redacted. The stored copies of completed exports are deleted |
+| Webhook delivery logs | Deleted when they concern any of the records above |
 
-- The `contactId` reference is removed from all activities linked to this contact
-- The `description` field is replaced with `"[Redacted - contact data erased per GDPR request]"`
-- Activity business records are preserved
+### What is not erased
+
+- **Other contacts with the same address.** They are separate records. The response reports how many there are (`sameAddressContacts`) so they can be erased too.
+- **Free text in other words.** Only the person's name, addresses and phone number are recognised, and only in linked deals and activities. Check their notes by hand.
+- **Contacts that were already deleted.** Erasure needs the contact, so erase instead of deleting.
+- **Backups, and systems that received the data** through webhooks, the API or exports.
+
+### Repeating an erasure
+
+An erasure can be run again on the same contact. This finishes one that failed partway. It also cleans up contacts erased by older versions, which left data in emails, leads, campaigns and exports. For those, the name can no longer be found in deal and activity texts.
 
 #### Campaign unsubscribes
 
@@ -188,7 +198,7 @@ Only after confirmation is the anonymization actually executed.
 Every data request (export or erasure) is stored permanently as a `DataRequest` document. This provides a complete audit record of:
 
 - Who requested the action (`requestedBy`)
-- Which contact was affected (`contactId`, `contactEmail`)
+- Which contact was affected (`contactId`; `contactEmail` is redacted once the contact is erased)
 - When the request was created and completed
 - The outcome (`status`, `result.anonymizedFields`)
 
