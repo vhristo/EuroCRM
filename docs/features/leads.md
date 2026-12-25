@@ -54,7 +54,7 @@ Web form submissions automatically set `source` to `website`.
 | `unqualified` | Ruled out — not worth pursuing |
 | `converted` | Converted to a contact and deal |
 
-The status can be updated manually from the lead detail view. Setting `status: 'converted'` programmatically is possible but the conversion endpoint is the recommended path.
+Click a lead in the list to edit it, including its status. The status of a lead that was converted to a deal can no longer be changed; `PUT /api/leads/:id` answers 409. Setting `status: 'converted'` programmatically is possible but the conversion endpoint is the recommended path.
 
 ---
 

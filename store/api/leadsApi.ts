@@ -1,15 +1,18 @@
 import { baseApi } from './baseApi'
 import type { PaginatedResponse } from '@/types/api'
+import type { LeadSource, LeadStatus } from '@/utils/constants'
 
-interface ILead {
-  id: string
+export interface ILead {
+  /** Only on a lead that was just created. Lists and updates have `_id`. */
+  id?: string
+  _id: string
   organizationId: string
   name: string
   email?: string
   phone?: string
   company?: string
-  source: string
-  status: string
+  source: LeadSource
+  status: LeadStatus
   /** Missing on leads from before leads had tags */
   tags?: string[]
   notes?: string
@@ -54,7 +57,7 @@ export const leadsApi = baseApi.injectEndpoints({
       providesTags: (result) =>
         result
           ? [
-              ...result.items.map(({ id }) => ({ type: 'Lead' as const, id })),
+              ...result.items.map(({ _id }) => ({ type: 'Lead' as const, id: _id })),
               { type: 'Lead', id: 'LIST' },
             ]
           : [{ type: 'Lead', id: 'LIST' }],

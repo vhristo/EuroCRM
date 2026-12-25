@@ -41,12 +41,22 @@ export async function PUT(req: NextRequest, context: RouteContext) {
   const { id } = await context.params
   await connectDB()
 
+  const filter = { _id: id, organizationId: auth.organizationId }
+  // A lead that went back to an earlier status could be converted a second time
+  const changesStatus = parsed.data.status !== undefined && parsed.data.status !== 'converted'
+
   const lead = await Lead.findOneAndUpdate(
-    { _id: id, organizationId: auth.organizationId },
+    changesStatus ? { ...filter, convertedToDealId: null } : filter,
     { $set: parsed.data },
     { returnDocument: 'after' }
   ).lean<Record<string, unknown> | null>()
 
+  if (!lead && changesStatus && (await Lead.exists(filter))) {
+    return NextResponse.json(
+      { error: 'The status of a converted lead cannot be changed' },
+      { status: 409 }
+    )
+  }
   if (!lead) {
     return NextResponse.json({ error: 'Lead not found' }, { status: 404 })
   }

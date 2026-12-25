@@ -17,40 +17,34 @@ import {
   Select,
   FormControl,
   InputLabel,
-  Grid,
 } from '@mui/material'
 import { DataGrid, GridColDef } from '@mui/x-data-grid'
 import {
   Delete as DeleteIcon,
+  Edit as EditIcon,
   SwapHoriz as ConvertIcon,
 } from '@mui/icons-material'
-import { useForm, Controller } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { CreateLeadSchema } from '@/lib/validators/leadSchema'
 import {
   useGetLeadsQuery,
-  useCreateLeadMutation,
   useDeleteLeadMutation,
   useConvertLeadMutation,
+  type ILead,
 } from '@/store/api/leadsApi'
 import { useGetPipelinesQuery } from '@/store/api/pipelineApi'
 import PageHeader from '@/components/layout/PageHeader'
+import { LeadFormDialog } from '@/components/leads/LeadFormDialog'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { TagChips } from '@/components/shared/TagChips'
-import { TagsField } from '@/components/shared/TagsField'
 import { StatusChip } from '@/components/shared/StatusChip'
 import { useDebounce } from '@/hooks/useDebounce'
 import { formatDate } from '@/utils/formatters'
-import { LEAD_SOURCES } from '@/utils/constants'
-import type { z } from 'zod'
-
-type CreateLeadInput = z.infer<typeof CreateLeadSchema>
 
 export default function LeadsPage() {
   const [page, setPage] = useState(0)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
-  const [createOpen, setCreateOpen] = useState(false)
+  const [isCreating, setIsCreating] = useState(false)
+  const [editedLead, setEditedLead] = useState<ILead | null>(null)
   const [convertId, setConvertId] = useState<string | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
 
@@ -62,20 +56,9 @@ export default function LeadsPage() {
     search: debouncedSearch || undefined,
     status: statusFilter || undefined,
   })
-  const [createLead] = useCreateLeadMutation()
   const [deleteLead] = useDeleteLeadMutation()
   const [convertLead] = useConvertLeadMutation()
   const { data: pipelines } = useGetPipelinesQuery()
-
-  const {
-    control,
-    handleSubmit,
-    reset,
-    formState: { errors, isSubmitting },
-  } = useForm<z.input<typeof CreateLeadSchema>, unknown, CreateLeadInput>({
-    resolver: zodResolver(CreateLeadSchema),
-    defaultValues: { name: '', email: '', phone: '', company: '', source: 'other', tags: [], notes: '' },
-  })
 
   const [convertForm, setConvertForm] = useState({
     dealTitle: '',
@@ -85,12 +68,6 @@ export default function LeadsPage() {
   })
 
   const pipeline = pipelines?.[0]
-
-  const onCreateSubmit = async (values: CreateLeadInput) => {
-    await createLead(values)
-    setCreateOpen(false)
-    reset()
-  }
 
   const onConvert = async () => {
     if (!convertId || !convertForm.pipelineId || !convertForm.stage) return
@@ -108,7 +85,7 @@ export default function LeadsPage() {
     setConvertForm({ dealTitle: '', dealValue: '', pipelineId: '', stage: '' })
   }
 
-  const columns: GridColDef[] = [
+  const columns: GridColDef<ILead>[] = [
     { field: 'name', headerName: 'Name', flex: 1.5 },
     { field: 'email', headerName: 'Email', flex: 1.5 },
     { field: 'company', headerName: 'Company', flex: 1 },
@@ -125,10 +102,21 @@ export default function LeadsPage() {
     {
       field: 'actions',
       headerName: 'Actions',
-      flex: 0.8,
+      width: 120,
       sortable: false,
       renderCell: (params) => (
         <div className="flex gap-1">
+          <IconButton
+            size="small"
+            color="primary"
+            title="Edit"
+            onClick={(e) => {
+              e.stopPropagation()
+              setEditedLead(params.row)
+            }}
+          >
+            <EditIcon fontSize="small" />
+          </IconButton>
           {params.row.status !== 'converted' && (
             <IconButton
               size="small"
@@ -153,6 +141,7 @@ export default function LeadsPage() {
           <IconButton
             size="small"
             color="error"
+            title="Delete"
             onClick={(e) => {
               e.stopPropagation()
               setDeleteId(params.row.id ?? params.row._id)
@@ -167,7 +156,7 @@ export default function LeadsPage() {
 
   return (
     <div className="p-6">
-      <PageHeader title="Leads" actionLabel="Add Lead" onAction={() => setCreateOpen(true)} />
+      <PageHeader title="Leads" actionLabel="Add Lead" onAction={() => setIsCreating(true)} />
 
       <Card className="mt-4">
         <CardContent>
@@ -208,98 +197,14 @@ export default function LeadsPage() {
             getRowId={(row) => row.id ?? row._id}
             autoHeight
             disableRowSelectionOnClick
-            sx={{ border: 'none' }}
+            onRowClick={({ row }) => setEditedLead(row)}
+            sx={{ border: 'none', '& .MuiDataGrid-row': { cursor: 'pointer' } }}
           />
         </CardContent>
       </Card>
 
-      {/* Create Lead Dialog */}
-      <Dialog open={createOpen} onClose={() => setCreateOpen(false)} maxWidth="sm" fullWidth>
-        <form onSubmit={handleSubmit(onCreateSubmit)}>
-          <DialogTitle>Add Lead</DialogTitle>
-          <DialogContent>
-            <Grid container spacing={2} className="mt-1">
-              <Grid item xs={12}>
-                <Controller
-                  name="name"
-                  control={control}
-                  render={({ field }) => (
-                    <TextField {...field} label="Name" fullWidth error={!!errors.name} helperText={errors.name?.message} />
-                  )}
-                />
-              </Grid>
-              <Grid item xs={6}>
-                <Controller
-                  name="email"
-                  control={control}
-                  render={({ field }) => (
-                    <TextField {...field} label="Email" fullWidth error={!!errors.email} helperText={errors.email?.message} />
-                  )}
-                />
-              </Grid>
-              <Grid item xs={6}>
-                <Controller
-                  name="phone"
-                  control={control}
-                  render={({ field }) => (
-                    <TextField {...field} label="Phone" fullWidth />
-                  )}
-                />
-              </Grid>
-              <Grid item xs={6}>
-                <Controller
-                  name="company"
-                  control={control}
-                  render={({ field }) => (
-                    <TextField {...field} label="Company" fullWidth />
-                  )}
-                />
-              </Grid>
-              <Grid item xs={6}>
-                <Controller
-                  name="source"
-                  control={control}
-                  render={({ field }) => (
-                    <TextField {...field} label="Source" fullWidth select>
-                      {LEAD_SOURCES.map((s) => (
-                        <MenuItem key={s} value={s}>{s.replace(/_/g, ' ')}</MenuItem>
-                      ))}
-                    </TextField>
-                  )}
-                />
-              </Grid>
-              <Grid item xs={12}>
-                <Controller
-                  name="tags"
-                  control={control}
-                  render={({ field }) => (
-                    <TagsField
-                      value={field.value ?? []}
-                      onChange={field.onChange}
-                      error={errors.tags?.message}
-                    />
-                  )}
-                />
-              </Grid>
-              <Grid item xs={12}>
-                <Controller
-                  name="notes"
-                  control={control}
-                  render={({ field }) => (
-                    <TextField {...field} label="Notes" fullWidth multiline rows={3} />
-                  )}
-                />
-              </Grid>
-            </Grid>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setCreateOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="contained" disabled={isSubmitting}>
-              Create Lead
-            </Button>
-          </DialogActions>
-        </form>
-      </Dialog>
+      {isCreating && <LeadFormDialog onClose={() => setIsCreating(false)} />}
+      {editedLead && <LeadFormDialog lead={editedLead} onClose={() => setEditedLead(null)} />}
 
       {/* Convert Lead Dialog */}
       <Dialog open={Boolean(convertId)} onClose={() => setConvertId(null)} maxWidth="sm" fullWidth>
