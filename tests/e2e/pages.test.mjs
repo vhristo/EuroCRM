@@ -153,6 +153,35 @@ test('the pipeline board shows every deal, and a drag is instant and saved', asy
   assert.equal(await column(1).count(), 1)
 })
 
+test('a lead gets tags and is converted to a deal on the board', async (t) => {
+  const company = await createCompany(context)
+  const browser = await openBrowser()
+  t.after(browser.close)
+  const { page } = browser
+  await login(page, company)
+  await page.goto(`${app.url}/leads`)
+  await page.getByRole('button', { name: 'Add Lead' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Lea Lead')
+  await page.getByRole('combobox', { name: 'Tags' }).fill('Berlin')
+  await page.getByRole('combobox', { name: 'Tags' }).press('Enter')
+  await browser.screenshot('lead-form')
+  await page.getByRole('button', { name: 'Create Lead' }).click()
+  await page.getByRole('gridcell', { name: 'Berlin' }).waitFor()
+  await browser.screenshot('leads')
+
+  await page.getByTitle('Convert to Deal').click()
+  await page.getByLabel('Deal Value (EUR)').fill('10')
+  await page.getByRole('button', { name: 'Convert', exact: true }).click()
+  await waitUntil('the lead is converted', () =>
+    db.collection('leads').findOne({ organizationId: company.organizationId, status: 'converted' }))
+  const contact = await db.collection('contacts').findOne({ organizationId: company.organizationId })
+  assert.deepEqual(contact.tags, ['Berlin', 'converted-lead'])
+
+  await page.goto(`${app.url}/pipeline`)
+  await page.getByText('Deal - Lea Lead').waitFor()
+  assert.deepEqual(browser.problems, [])
+})
+
 test('a campaign preview shows contact data as text and runs no scripts', async (t) => {
   const company = await createCompany(context)
   await company.create('/api/contacts', {

@@ -9,6 +9,7 @@ export interface ILead {
   company?: string
   source: 'website' | 'referral' | 'cold_call' | 'email_campaign' | 'social_media' | 'trade_show' | 'other'
   status: 'new' | 'contacted' | 'qualified' | 'unqualified' | 'converted'
+  tags: string[]
   notes?: string
   ownerId: string
   customFields?: Record<string, unknown>
@@ -74,6 +75,10 @@ const leadSchema = new Schema<ILeadDocument>(
       type: String,
       enum: ['new', 'contacted', 'qualified', 'unqualified', 'converted'],
       default: 'new',
+    },
+    tags: {
+      type: [String],
+      default: [],
     },
     notes: {
       type: String,

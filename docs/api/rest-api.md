@@ -419,6 +419,7 @@ POST /api/v1/leads
 | `company` | string | No | Max 200 |
 | `source` | string | No | One of: `website`, `referral`, `cold_call`, `email_campaign`, `social_media`, `trade_show`, `other` |
 | `status` | string | No | One of: `new`, `contacted`, `qualified`, `unqualified`, `converted` |
+| `tags` | string[] | No | Max 20 tags of max 50 characters |
 | `notes` | string | No | Max 5000 |
 
 ---

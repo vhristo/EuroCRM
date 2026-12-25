@@ -16,6 +16,7 @@ The lead inbox captures incoming sales prospects before they are qualified as de
 | `company` | string | Optional, max 200 | Company name |
 | `source` | string (enum) | Default `other` | Where the lead came from |
 | `status` | string (enum) | Default `new` | Current status in the lead workflow |
+| `tags` | string[] | Max 20, each max 50 | Labels. The contact gets them on conversion |
 | `notes` | string | Optional, max 5000 | Free-text notes |
 | `ownerId` | string | Required | Assigned user |
 | `customFields` | Record<string, unknown> | — | Organization-defined custom field values |
@@ -75,10 +76,10 @@ Request body:
 | `dealValue` | number | Required, integer ≥ 0 | Deal value in cents |
 | `currency` | string | 3-char ISO code, default `EUR` | Currency |
 | `pipelineId` | string | Required | Pipeline for the new deal |
-| `stage` | string | Required | Initial stage for the new deal |
+| `stage` | string | Required | ID of the initial stage for the new deal |
 
 On success:
-1. A new `Contact` is created from the lead's `name`, `email`, `phone`, `company`
+1. A new `Contact` is created from the lead's `name`, `email`, `phone`, `company`, `tags`, and gets the tag `converted-lead` if it has fewer than 20
 2. A new `Deal` is created with the provided deal fields and `contactId` set to the new contact
 3. The lead's `status` is set to `converted`
 4. `convertedToDealId` and `convertedToContactId` are set on the lead
@@ -113,6 +114,7 @@ See [Web Forms](./web-forms.md) for form setup details.
 | `company` | Optional, max 200 |
 | `source` | One of the source enum values, default `other` |
 | `status` | One of the status enum values, default `new` |
+| `tags` | Optional, max 20 tags of max 50 characters |
 | `notes` | Optional, max 5000 |
 
 ### Update lead

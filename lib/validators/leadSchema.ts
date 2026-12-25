@@ -12,6 +12,7 @@ export const CreateLeadSchema = z.object({
   status: z
     .enum(['new', 'contacted', 'qualified', 'unqualified', 'converted'])
     .default('new'),
+  tags: z.array(z.string().max(50)).max(20).default([]),
   notes: z.string().max(5000).optional().or(z.literal('')),
 })
 

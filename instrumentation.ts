@@ -5,5 +5,7 @@ export async function register() {
     startCampaignWorker()
     const { startWebhookWorker } = await import('@/lib/webhookWorker')
     startWebhookWorker()
+    const { repairOldData } = await import('@/lib/repairs')
+    void repairOldData()
   }
 }

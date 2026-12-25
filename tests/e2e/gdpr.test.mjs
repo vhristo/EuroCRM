@@ -78,7 +78,7 @@ describe('a person known to every part of the app', () => {
     // A lead that became a contact: the lead keeps the old address
     const lead = await company.create('/api/leads', {
       name: 'Zelda Quux', email: OLD_EMAIL, phone: PHONE, company: 'Wibblecorp',
-      notes: 'secretnote', source: 'website',
+      notes: 'secretnote', source: 'website', tags: ['zelda'],
     })
     const converted = await company.create(`/api/leads/${lead.id}/convert`, {
       dealTitle: 'Zelda Quux - Annual plan', dealValue: 100, currency: 'EUR',

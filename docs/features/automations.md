@@ -167,7 +167,7 @@ Only these fields can be updated; anything else is rejected when the workflow is
 |---|---|
 | Deal | `title`, `value`, `currency`, `stage`, `status`, `probability`, `expectedCloseDate`, `lostReason`, `notes`, `customFields.<name>` |
 | Contact | `firstName`, `lastName`, `email`, `phone`, `company`, `jobTitle`, `country`, `city`, `address`, `currency`, `tags`, `notes`, `customFields.<name>` |
-| Lead | `name`, `email`, `phone`, `company`, `source`, `status`, `notes`, `customFields.<name>` |
+| Lead | `name`, `email`, `phone`, `company`, `source`, `status`, `tags`, `notes`, `customFields.<name>` |
 | Activity | `type`, `subject`, `description`, `dueDate` |
 
 ### `assign_owner`

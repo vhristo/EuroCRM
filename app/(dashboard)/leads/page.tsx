@@ -36,6 +36,8 @@ import {
 import { useGetPipelinesQuery } from '@/store/api/pipelineApi'
 import PageHeader from '@/components/layout/PageHeader'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { TagChips } from '@/components/shared/TagChips'
+import { TagsField } from '@/components/shared/TagsField'
 import { StatusChip } from '@/components/shared/StatusChip'
 import { useDebounce } from '@/hooks/useDebounce'
 import { formatDate } from '@/utils/formatters'
@@ -72,7 +74,7 @@ export default function LeadsPage() {
     formState: { errors, isSubmitting },
   } = useForm<z.input<typeof CreateLeadSchema>, unknown, CreateLeadInput>({
     resolver: zodResolver(CreateLeadSchema),
-    defaultValues: { name: '', email: '', phone: '', company: '', source: 'other', notes: '' },
+    defaultValues: { name: '', email: '', phone: '', company: '', source: 'other', tags: [], notes: '' },
   })
 
   const [convertForm, setConvertForm] = useState({
@@ -116,6 +118,9 @@ export default function LeadsPage() {
     { field: 'status', headerName: 'Status', flex: 0.8, renderCell: (params) => (
       <StatusChip status={params.value} />
     )},
+    { field: 'tags', headerName: 'Tags', flex: 1.2, sortable: false, renderCell: (params) => (
+      <TagChips tags={params.value} />
+    )},
     { field: 'createdAt', headerName: 'Created', flex: 1, valueFormatter: (value: string) => formatDate(value) },
     {
       field: 'actions',
@@ -137,7 +142,7 @@ export default function LeadsPage() {
                     ...f,
                     dealTitle: `Deal - ${params.row.name}`,
                     pipelineId: pipeline.id,
-                    stage: pipeline.stages?.[0]?.name ?? '',
+                    stage: pipeline.stages?.[0]?.id ?? '',
                   }))
                 }
               }}
@@ -265,6 +270,19 @@ export default function LeadsPage() {
               </Grid>
               <Grid item xs={12}>
                 <Controller
+                  name="tags"
+                  control={control}
+                  render={({ field }) => (
+                    <TagsField
+                      value={field.value ?? []}
+                      onChange={field.onChange}
+                      error={errors.tags?.message}
+                    />
+                  )}
+                />
+              </Grid>
+              <Grid item xs={12}>
+                <Controller
                   name="notes"
                   control={control}
                   render={({ field }) => (
@@ -309,8 +327,8 @@ export default function LeadsPage() {
                 value={convertForm.stage}
                 onChange={(e) => setConvertForm((f) => ({ ...f, stage: e.target.value }))}
               >
-                {pipeline.stages?.map((s: { name: string }) => (
-                  <MenuItem key={s.name} value={s.name}>{s.name}</MenuItem>
+                {pipeline.stages?.map((s) => (
+                  <MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>
                 ))}
               </TextField>
             )}
