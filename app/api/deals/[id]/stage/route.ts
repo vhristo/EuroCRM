@@ -4,6 +4,8 @@ import { requireAuth } from '@/lib/auth'
 import Deal from '@/models/Deal'
 import { MoveDealStageSchema } from '@/lib/validators/dealSchema'
 import { evaluateWorkflows } from '@/lib/workflows/engine'
+import { serializeDeal } from '@/lib/v1/handlers'
+import { fireWebhooks } from '@/lib/webhooks'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -73,6 +75,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
     serializedDeal,
     { previousStage }
   ).catch(console.error)
+  void fireWebhooks(auth.organizationId, 'deal.updated', serializeDeal(d))
 
   return NextResponse.json(serializedDeal)
 }

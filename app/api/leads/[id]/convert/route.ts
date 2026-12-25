@@ -6,6 +6,8 @@ import Lead from '@/models/Lead'
 import Contact from '@/models/Contact'
 import Deal from '@/models/Deal'
 import { evaluateWorkflows } from '@/lib/workflows/engine'
+import { serializeContact, serializeDeal, serializeLead } from '@/lib/v1/handlers'
+import { fireWebhooks } from '@/lib/webhooks'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -66,8 +68,8 @@ export async function POST(req: NextRequest, context: RouteContext) {
     ownerId: auth.userId,
   })
 
-  await Lead.updateOne(
-    { _id: id },
+  const updatedLead = await Lead.findOneAndUpdate(
+    { _id: id, organizationId: auth.organizationId },
     {
       $set: {
         status: 'converted',
@@ -75,19 +77,28 @@ export async function POST(req: NextRequest, context: RouteContext) {
         convertedToContactId: contact._id,
         convertedAt: new Date(),
       },
-    }
-  )
+    },
+    { returnDocument: 'after' }
+  ).lean<Record<string, unknown> | null>()
 
-  // Re-fetch the updated lead so we have a plain object for workflows
-  const updatedLead = await Lead.findById(id).lean<Record<string, unknown>>()
+  // Fire-and-forget
   if (updatedLead) {
-    const leadEntity: Record<string, unknown> = {
+    evaluateWorkflows(auth.organizationId, 'lead_converted', {
       ...updatedLead,
       id: String(updatedLead._id),
-    }
-    // Fire-and-forget
-    evaluateWorkflows(auth.organizationId, 'lead_converted', leadEntity).catch(console.error)
+    }).catch(console.error)
+    void fireWebhooks(auth.organizationId, 'lead.converted', serializeLead(updatedLead))
   }
+  void fireWebhooks(
+    auth.organizationId,
+    'contact.created',
+    serializeContact(contact.toObject({ flattenMaps: true }))
+  )
+  void fireWebhooks(
+    auth.organizationId,
+    'deal.created',
+    serializeDeal(deal.toObject({ flattenMaps: true }))
+  )
 
   return NextResponse.json(
     {

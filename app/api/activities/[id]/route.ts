@@ -3,6 +3,7 @@ import { connectDB } from '@/lib/db'
 import { requireAuth, unauthorizedResponse } from '@/lib/auth'
 import { UpdateActivitySchema } from '@/lib/validators/activitySchema'
 import Activity from '@/models/Activity'
+import { fireWebhooks } from '@/lib/webhooks'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -72,6 +73,8 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
   if (result.deletedCount === 0) {
     return NextResponse.json({ error: 'Activity not found' }, { status: 404 })
   }
+
+  void fireWebhooks(auth.organizationId, 'activity.deleted', { id })
 
   return NextResponse.json({ success: true })
 }

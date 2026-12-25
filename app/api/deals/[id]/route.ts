@@ -4,6 +4,8 @@ import { requireAuth } from '@/lib/auth'
 import { resolveCustomFields, customFieldSetPaths } from '@/lib/customFields'
 import Deal from '@/models/Deal'
 import { UpdateDealSchema } from '@/lib/validators/dealSchema'
+import { serializeDeal as serializeForWebhook } from '@/lib/v1/handlers'
+import { dealUpdateEvent, fireWebhooks } from '@/lib/webhooks'
 import { evaluateWorkflows } from '@/lib/workflows/engine'
 
 interface RouteParams {
@@ -105,6 +107,11 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   } else if (parsed.data.status === 'lost') {
     evaluateWorkflows(auth.organizationId, 'deal_lost', serializedDeal).catch(console.error)
   }
+  void fireWebhooks(
+    auth.organizationId,
+    dealUpdateEvent(parsed.data.status),
+    serializeForWebhook(updated as Record<string, unknown>)
+  )
 
   return NextResponse.json(serializedDeal)
 }
@@ -125,6 +132,8 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
   if (!deleted) {
     return NextResponse.json({ error: 'Deal not found' }, { status: 404 })
   }
+
+  void fireWebhooks(auth.organizationId, 'deal.deleted', { id })
 
   return NextResponse.json({ success: true })
 }

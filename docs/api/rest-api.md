@@ -555,7 +555,7 @@ curl "https://your-eurocrm.com/api/v1/pipelines" \
 
 ## Webhook Events Fired by v1 API
 
-Creating, updating, and deleting resources via the v1 API fires the same webhook events as the internal API:
+Creating, updating, and deleting resources via the v1 API fires the same webhook events as changes made in the app, for example:
 
 | Operation | Webhook event |
 |---|---|

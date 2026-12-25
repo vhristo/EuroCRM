@@ -5,6 +5,8 @@ import { CreateLeadSchema } from '@/lib/validators/leadSchema'
 import Lead from '@/models/Lead'
 import { PAGINATION } from '@/utils/constants'
 import { evaluateWorkflows } from '@/lib/workflows/engine'
+import { serializeLead } from '@/lib/v1/handlers'
+import { fireWebhooks } from '@/lib/webhooks'
 
 export async function GET(req: NextRequest) {
   const auth = await requireAuth(req)
@@ -69,6 +71,11 @@ export async function POST(req: NextRequest) {
 
   // Fire-and-forget
   evaluateWorkflows(auth.organizationId, 'lead_created', serializedLead).catch(console.error)
+  void fireWebhooks(
+    auth.organizationId,
+    'lead.created',
+    serializeLead(lead.toObject({ flattenMaps: true }))
+  )
 
   return NextResponse.json(serializedLead, { status: 201 })
 }

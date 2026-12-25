@@ -6,6 +6,8 @@ import { resolveCustomFields } from '@/lib/customFields'
 import Contact from '@/models/Contact'
 import { PAGINATION } from '@/utils/constants'
 import { evaluateWorkflows } from '@/lib/workflows/engine'
+import { serializeContact } from '@/lib/v1/handlers'
+import { fireWebhooks } from '@/lib/webhooks'
 
 export async function GET(req: NextRequest) {
   const auth = await requireAuth(req)
@@ -113,6 +115,7 @@ export async function POST(req: NextRequest) {
 
     // Fire-and-forget
     evaluateWorkflows(auth.organizationId, 'contact_created', serializedContact).catch(console.error)
+    void fireWebhooks(auth.organizationId, 'contact.created', serializeContact(obj))
 
     return NextResponse.json(serializedContact, { status: 201 })
   } catch (error: unknown) {
