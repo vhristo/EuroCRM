@@ -22,7 +22,11 @@ export interface IWebhookDelivery {
   responseBody?: string
   success: boolean
   error?: string
+  /** The last attempt */
   deliveredAt: string
+  attempts: number
+  /** Only set while another attempt is due */
+  nextAttemptAt: string | null
 }
 
 export const WEBHOOK_EVENTS = [

@@ -150,7 +150,7 @@ eurocrm/
 ├── utils/
 │   ├── formatters.ts                # formatCurrency, formatDate
 │   └── constants.ts
-├── instrumentation.ts               # Starts the background campaign worker (lib/campaigns)
+├── instrumentation.ts               # Starts the background workers for campaigns and webhook retries
 ├── proxy.ts                         # Next.js route protection (formerly middleware.ts)
 ├── tests/e2e/                       # End-to-end tests, run on every pull request
 ├── docker-compose.yml

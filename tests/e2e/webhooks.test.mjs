@@ -3,8 +3,9 @@
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import http from 'node:http'
-import { after, before, test } from 'node:test'
+import { after, before, describe, test } from 'node:test'
 import { startApp } from './support/app.mjs'
+import { login, openBrowser } from './support/browser.mjs'
 import { createCompany, request } from './support/company.mjs'
 import { createDatabase, ObjectId } from './support/db.mjs'
 import { sleep, waitUntil } from './support/wait.mjs'
@@ -205,23 +206,142 @@ test('go only to subscribers of the same company, and are signed', async () => {
   assert.equal(other.receiver.requests.length, 0)
 })
 
-test('a slow or broken receiver does not affect the app', async () => {
-  const { company, receiver, webhook, change } = await setUp()
+test('a slow receiver does not hold up the app', async () => {
+  const { receiver, change } = await setUp()
   receiver.delayMs = 3000
   const start = Date.now()
   await change('POST', '/api/contacts', { firstName: 'A', lastName: 'B' })
   assert.ok(Date.now() - start < 2000, 'the response does not wait')
-  await waitUntil('the slow delivery has begun', () => receiver.requests.length === 1)
+  await waitUntil('it arrives', () => receiver.requests.length === 1)
+})
 
-  receiver.delayMs = 0
-  receiver.status = 500
-  await db.collection('webhooks').updateOne(
-    { _id: new ObjectId(webhook.id) }, { $set: { failureCount: 9 } }
-  )
-  await change('POST', '/api/leads', { name: 'L', source: 'other' })
-  await waitUntil('the webhook is switched off', async () =>
-    !(await db.collection('webhooks').findOne({ _id: new ObjectId(webhook.id) })).active)
-  assert.ok(await db.collection('webhookdeliveries').findOne({
-    organizationId: company.organizationId, event: 'lead.created', responseStatus: 500,
-  }))
+describe('a failed delivery', () => {
+  const deliveries = () => db.collection('webhookdeliveries')
+  const webhooks = () => db.collection('webhooks')
+  const stored = ({ company }, filter) =>
+    deliveries().findOne({ organizationId: company.organizationId, ...filter })
+  /** Waits until the attempt is over: a new attempt is then due in more than a minute's lease. */
+  const waitForAttempt = (context, attempts) =>
+    waitUntil(`attempt ${attempts} has failed`, () =>
+      stored(context, { attempts, responseStatus: { $ne: null }, deliveredAt: { $gt: context.since } }))
+  /** Skips the waiting time between two attempts. */
+  const skipDelay = async (context) => {
+    context.since = new Date()
+    await deliveries().updateMany(
+      { organizationId: context.company.organizationId, nextAttemptAt: { $exists: true } },
+      { $set: { nextAttemptAt: new Date(0) } }
+    )
+  }
+  const failing = async () => {
+    const context = { ...(await setUp()), since: new Date(0) }
+    context.receiver.status = 500
+    await context.change('POST', '/api/contacts', { firstName: 'A', lastName: 'B' })
+    await waitForAttempt(context, 1)
+    return context
+  }
+
+  test('is repeated unchanged until it succeeds', async () => {
+    const context = await failing()
+    const { company, receiver, webhook } = context
+    const { nextAttemptAt, deliveredAt } = await stored(context)
+    assert.equal(nextAttemptAt - deliveredAt, 60_000)
+    await skipDelay(context)
+    const second = await waitForAttempt(context, 2)
+    assert.equal(second.nextAttemptAt - second.deliveredAt, 5 * 60_000)
+
+    receiver.status = 200
+    await skipDelay(context)
+    await waitUntil('it succeeds', () => stored(context, { success: true }))
+    assert.equal(receiver.requests.length, 3)
+    assert.equal(new Set(receiver.requests.map(({ raw }) => raw)).size, 1)
+    assert.equal(new Set(receiver.requests.map(({ headers }) => headers['x-eurocrm-event-id'])).size, 1)
+    for (const { raw, headers } of receiver.requests) {
+      const signature = createHmac('sha256', webhook.secret).update(raw).digest('hex')
+      assert.equal(headers['x-webhook-signature'], `sha256=${signature}`)
+    }
+    const { body } = await company.api('GET', `/api/settings/webhooks/${webhook.id}/deliveries`)
+    assert.equal(body.items.length, 1)
+    assert.partialDeepStrictEqual(body.items[0], { success: true, attempts: 3, nextAttemptAt: null })
+    assert.equal((await webhooks().findOne({ _id: new ObjectId(webhook.id) })).failureCount, 0)
+  })
+
+  test('is given up after six attempts, and ten in a row switch the webhook off', async () => {
+    const context = await failing()
+    const { company, change, webhook } = context
+    const _id = new ObjectId(webhook.id)
+    assert.equal((await webhooks().findOne({ _id })).failureCount, 0, 'not counted yet')
+    await webhooks().updateOne({ _id }, { $set: { failureCount: 9 } })
+    await deliveries().updateOne({ organizationId: company.organizationId }, { $set: { attempts: 5 } })
+    await change('POST', '/api/leads', { name: 'L', source: 'other' })
+    await waitForAttempt(context, 1)
+    await deliveries().updateOne(
+      { organizationId: company.organizationId, attempts: 5 }, { $set: { nextAttemptAt: new Date(0) } }
+    )
+    await waitUntil('the webhook is switched off', async () => !(await webhooks().findOne({ _id })).active)
+    await waitUntil('nothing is waiting any more', async () =>
+      !(await stored(context, { nextAttemptAt: { $exists: true } })))
+    assert.equal((await stored(context, { event: 'contact.created' })).attempts, 6)
+    assert.match((await stored(context, { event: 'lead.created' })).error, /switched off/)
+  })
+
+  test('is dropped when the webhook is switched off, and deleted with it', async () => {
+    const context = await failing()
+    const { company, receiver, webhook } = context
+    const path = `/api/settings/webhooks/${webhook.id}`
+    await company.api('PUT', path, { active: false })
+    await skipDelay(context)
+    await waitUntil('it is dropped', () => stored(context, { nextAttemptAt: { $exists: false } }))
+    assert.equal(receiver.requests.length, 1)
+    assert.equal((await company.api('DELETE', path)).status, 200)
+    assert.equal(await stored(context), null)
+  })
+
+  test('survives a crash, also in the middle of an attempt', async () => {
+    const context = { ...(await setUp()), since: new Date(0) }
+    const { receiver, change } = context
+    receiver.delayMs = 8000
+    await change('POST', '/api/contacts', { firstName: 'A', lastName: 'B' })
+    await waitUntil('the attempt has begun', () => receiver.requests.length === 1)
+    await app.kill()
+    receiver.delayMs = 0
+    await skipDelay(context)
+    await app.start()
+    const delivery = await waitUntil('it is repeated', () => stored(context, { success: true }))
+    assert.equal(delivery.attempts, 2)
+    assert.equal(receiver.requests[0].raw, receiver.requests[1].raw)
+  })
+
+  test('does not delay the events of other webhooks', async () => {
+    const slow = await failing()
+    slow.receiver.delayMs = 9000
+    await db.collection('webhookdeliveries').insertMany(
+      await Promise.all(Array.from({ length: 10 }, async () => {
+        const { _id, ...copy } = await stored(slow)
+        void _id
+        return copy
+      }))
+    )
+    const other = await failing()
+    other.receiver.status = 200
+    await skipDelay(slow)
+    await waitUntil('the slow one is being served', () => slow.receiver.requests.length === 2)
+    await skipDelay(other)
+    await waitUntil('the other one is served', () => stored(other, { success: true }), 8000)
+    assert.equal(slow.receiver.requests.length, 2, 'one at a time')
+  })
+
+  test('is shown in the settings', async (t) => {
+    const { company } = await failing()
+    const browser = await openBrowser()
+    t.after(browser.close)
+    const { page } = browser
+    await login(page, company)
+    await page.goto(`${app.url}/settings`)
+    await page.getByRole('tab', { name: /Webhooks/ }).click()
+    await page.getByRole('button', { name: /deliver/i }).first().click()
+    await page.getByText('Waiting', { exact: true }).waitFor()
+    await page.getByText(/^Next: /).waitFor()
+    await browser.screenshot('webhook-deliveries')
+    assert.deepEqual(browser.problems, [])
+  })
 })

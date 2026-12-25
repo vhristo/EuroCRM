@@ -152,7 +152,7 @@ Register webhook endpoints to receive real-time event notifications from EuroCRM
 
 ### Auto-disable on failure
 
-Webhooks that fail 10 or more times consecutively are automatically disabled (`active: false`). Re-enable by setting `active: true` via `PUT /api/settings/webhooks/:id` — this also resets the failure counter.
+A failed delivery is repeated up to 5 times. When 10 events in a row could not be delivered, the webhook is automatically disabled (`active: false`). Re-enable by setting `active: true` via `PUT /api/settings/webhooks/:id` — this also resets the failure counter.
 
 ---
 

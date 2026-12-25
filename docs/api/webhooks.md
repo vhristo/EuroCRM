@@ -8,8 +8,9 @@ Webhooks deliver real-time notifications to your server when events occur in Eur
 
 - You register a webhook endpoint URL and select which events to subscribe to
 - When a matching event occurs, EuroCRM POSTs a JSON payload to your URL within the same request lifecycle (fire-and-forget — webhook failures do not affect the original operation)
-- EuroCRM records each delivery attempt (success or failure) in the delivery log
-- Webhooks that fail 10 or more times consecutively are automatically disabled
+- EuroCRM records each delivery in the delivery log
+- A failed delivery is repeated up to 5 times over about 11 hours
+- A webhook is switched off when 10 events in a row could not be delivered
 
 ---
 
@@ -127,6 +128,7 @@ EuroCRM sends these headers with every webhook delivery:
 | `Content-Type` | `application/json` |
 | `X-Webhook-Signature` | `sha256=<hmac_hex_digest>` |
 | `X-EuroCRM-Event` | The event name |
+| `X-EuroCRM-Event-ID` | ID of this event for this webhook. Stays the same when a delivery is repeated |
 | `X-EuroCRM-Delivery` | The webhook ID |
 
 ---
@@ -196,24 +198,35 @@ def verify_webhook_signature(raw_body: bytes, signature: str, secret: str) -> bo
 
 ## Retry Behavior
 
-EuroCRM does **not** automatically retry failed webhook deliveries. If your endpoint is down or returns a non-2xx response, the delivery is marked as failed and the failure count is incremented.
+A delivery fails when your endpoint does not answer within 10 seconds or returns anything other than a 2xx status. EuroCRM then tries again:
 
-To receive missed events, check the delivery log and re-trigger events manually if needed (or design your system to handle gaps).
+| Attempt | Waiting time after the previous one |
+|---|---|
+| 2 | 1 minute |
+| 3 | 5 minutes |
+| 4 | 30 minutes |
+| 5 | 2 hours |
+| 6 (last) | 8 hours |
+
+- **The same event can arrive more than once**, for example when your answer got lost. Remember the `X-EuroCRM-Event-ID` header to detect repetitions.
+- A repeated delivery has the same body as the first, including `timestamp`. The record may have changed since then, so compare `updatedAt` before overwriting newer data.
+- Repetitions use the current URL. If you correct a wrong URL, waiting events go to the new one.
+- Waiting events survive a restart of EuroCRM.
 
 ---
 
 ## Failure Handling and Auto-Disable
 
-- Each failed delivery increments `failureCount` on the webhook
+- `failureCount` counts the events in a row that could not be delivered, even after all attempts. Every successful delivery resets it to 0
 - When `failureCount` reaches 10, the webhook is automatically set to `active: false`
-- A disabled webhook receives no further deliveries until re-enabled
+- A disabled webhook receives no events, and events still waiting for another attempt are dropped
 - To re-enable a disabled webhook, send `PUT /api/settings/webhooks/:id` with `{ "active": true }` — this also resets `failureCount` to 0
 
 ---
 
 ## Delivery Log
 
-Every delivery attempt is recorded. View the last 50 deliveries for a webhook:
+Every delivery is recorded for 30 days after its last attempt:
 
 ```
 GET /api/settings/webhooks/:id/deliveries
@@ -225,10 +238,12 @@ Each delivery record includes:
 |---|---|
 | `event` | Event name |
 | `success` | Whether the delivery was successful |
+| `attempts` | Number of attempts so far |
+| `nextAttemptAt` | When the next attempt is due, or `null` if there will be none |
 | `responseStatus` | HTTP status code from your server |
 | `responseBody` | First 10,000 characters of your server's response |
 | `error` | Network/timeout error if delivery failed at the transport level |
-| `deliveredAt` | Timestamp of the delivery attempt |
+| `deliveredAt` | Timestamp of the last attempt |
 
 ---
 
@@ -255,7 +270,7 @@ The test payload:
 }
 ```
 
-The test is signed with the webhook's secret and recorded in the delivery log. Returns:
+The test is signed with the webhook's secret and recorded in the delivery log. It is not repeated when it fails. Returns:
 
 ```json
 {
@@ -270,7 +285,7 @@ The test is signed with the webhook's secret and recorded in the delivery log. R
 
 ## Timeout
 
-Webhook delivery has a 10-second timeout. Deliveries that exceed this limit are marked as failed.
+Webhook delivery has a 10-second timeout. Slower answers count as failed.
 
 ---
 

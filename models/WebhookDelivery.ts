@@ -10,18 +10,33 @@ export interface IWebhookDelivery {
   responseBody?: string
   success: boolean
   error?: string
+  /** When the event happened */
+  occurredAt?: string
+  /** The last attempt */
   deliveredAt: string
+  attempts?: number
+  /** Only set while another attempt is due */
+  nextAttemptAt?: string
 }
 
 export interface IWebhookDeliveryDocument
   extends Omit<
       IWebhookDelivery,
-      'id' | 'webhookId' | 'organizationId' | 'deliveredAt'
+      | 'id'
+      | 'webhookId'
+      | 'organizationId'
+      | 'occurredAt'
+      | 'deliveredAt'
+      | 'attempts'
+      | 'nextAttemptAt'
     >,
     Document {
   webhookId: Types.ObjectId
   organizationId: Types.ObjectId
+  occurredAt: Date
   deliveredAt: Date
+  attempts: number
+  nextAttemptAt?: Date
 }
 
 const webhookDeliverySchema = new Schema<IWebhookDeliveryDocument>(
@@ -58,6 +73,9 @@ const webhookDeliverySchema = new Schema<IWebhookDeliveryDocument>(
     error: {
       type: String,
     },
+    occurredAt: { type: Date, default: Date.now },
+    attempts: { type: Number, default: 1 },
+    nextAttemptAt: { type: Date },
     deliveredAt: {
       type: Date,
       required: true,
@@ -72,6 +90,8 @@ const webhookDeliverySchema = new Schema<IWebhookDeliveryDocument>(
 
 // TTL index: automatically delete delivery logs after 30 days
 webhookDeliverySchema.index({ deliveredAt: 1 }, { expireAfterSeconds: 30 * 24 * 60 * 60 })
+// The queue of the retry worker
+webhookDeliverySchema.index({ nextAttemptAt: 1 }, { sparse: true })
 webhookDeliverySchema.index({ webhookId: 1, organizationId: 1 })
 webhookDeliverySchema.index({ organizationId: 1, deliveredAt: -1 })
 
