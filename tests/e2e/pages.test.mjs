@@ -182,6 +182,64 @@ test('a lead gets tags and is converted to a deal on the board', async (t) => {
   assert.deepEqual(browser.problems, [])
 })
 
+test('a lead can be edited, without undoing changes made meanwhile', async (t) => {
+  const company = await createCompany(context)
+  const { id } = await company.create('/api/leads', {
+    name: 'Before', email: 'lead@person.example', source: 'referral', tags: ['old'], notes: 'keep',
+  })
+  const lead = () => db.collection('leads').findOne({ organizationId: company.organizationId })
+  const browser = await openBrowser()
+  t.after(browser.close)
+  const { page } = browser
+  const choose = async (label, option) => {
+    await page.getByRole('dialog').getByLabel(label).click()
+    await page.getByRole('option', { name: option, exact: true }).click()
+  }
+  const save = async () => {
+    await page.getByRole('button', { name: 'Save Changes' }).click()
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
+  }
+  await login(page, company)
+  await page.goto(`${app.url}/leads`)
+
+  // Everything can be changed, or emptied
+  await page.getByRole('gridcell', { name: 'Before' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('')
+  await page.getByRole('button', { name: 'Save Changes' }).click()
+  await page.getByText('Name is required').waitFor()
+  await page.getByLabel('Name', { exact: true }).fill('After')
+  await page.getByLabel('Email', { exact: true }).fill('')
+  await page.getByRole('combobox', { name: 'Tags' }).press('Backspace')
+  await choose('Status', 'Contacted')
+  await browser.screenshot('lead-edit')
+  await company.api('PUT', `/api/leads/${id}`, { phone: '123' }) // by a colleague
+  await save()
+  await page.getByRole('gridcell', { name: 'Contacted' }).waitFor()
+  assert.partialDeepStrictEqual(await lead(), {
+    name: 'After', email: '', tags: [], status: 'contacted', source: 'referral', notes: 'keep', phone: '123',
+  })
+
+  // A colleague converts it while it is open
+  await page.getByTitle('Edit').click()
+  await choose('Status', 'Qualified')
+  const pipeline = await firstPipeline(company)
+  await company.create(`/api/leads/${id}/convert`, {
+    dealTitle: 'D', dealValue: 1, currency: 'EUR', stage: pipeline.stages[0].id, pipelineId: pipeline.id,
+  })
+  assert.deepEqual(browser.problems, [])
+  await page.getByRole('button', { name: 'Save Changes' }).click()
+  await page.getByText(/has been converted in the meantime/).waitFor()
+  assert.equal((await lead()).status, 'converted')
+
+  // The other details of a converted lead can still be edited
+  await page.reload()
+  await page.getByTitle('Edit').click()
+  await page.getByText('A converted lead keeps its status').waitFor()
+  await page.getByLabel('Company', { exact: true }).fill('Acme')
+  await save()
+  assert.partialDeepStrictEqual(await lead(), { company: 'Acme', status: 'converted' })
+})
+
 test('a campaign preview shows contact data as text and runs no scripts', async (t) => {
   const company = await createCompany(context)
   await company.create('/api/contacts', {
