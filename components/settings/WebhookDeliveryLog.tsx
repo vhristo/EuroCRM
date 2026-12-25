@@ -59,9 +59,10 @@ export default function WebhookDeliveryLog({ webhookId }: WebhookDeliveryLogProp
             <TableRow>
               <TableCell>Event</TableCell>
               <TableCell>Status</TableCell>
+              <TableCell>Attempts</TableCell>
               <TableCell>HTTP Code</TableCell>
               <TableCell>Error</TableCell>
-              <TableCell>Delivered At</TableCell>
+              <TableCell>Last Attempt</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -72,10 +73,18 @@ export default function WebhookDeliveryLog({ webhookId }: WebhookDeliveryLogProp
                 </TableCell>
                 <TableCell>
                   <Chip
-                    label={d.success ? 'Success' : 'Failed'}
+                    label={d.success ? 'Success' : d.nextAttemptAt ? 'Waiting' : 'Failed'}
                     size="small"
-                    color={d.success ? 'success' : 'error'}
+                    color={d.success ? 'success' : d.nextAttemptAt ? 'warning' : 'error'}
                   />
+                </TableCell>
+                <TableCell>
+                  {d.attempts}
+                  {d.nextAttemptAt && (
+                    <Typography variant="caption" color="text.secondary" display="block" noWrap>
+                      Next: {formatDateTime(d.nextAttemptAt)}
+                    </Typography>
+                  )}
                 </TableCell>
                 <TableCell>{d.responseStatus ?? '—'}</TableCell>
                 <TableCell>

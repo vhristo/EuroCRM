@@ -362,8 +362,8 @@ export default function WebhookManager() {
     },
     {
       field: 'failureCount',
-      headerName: 'Failures',
-      width: 90,
+      headerName: 'Undelivered',
+      width: 120,
       renderCell: (params) => (
         <Chip
           label={params.row.failureCount}

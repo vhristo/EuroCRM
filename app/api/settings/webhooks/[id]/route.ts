@@ -4,6 +4,7 @@ import { requireRole } from '@/lib/rbac'
 import { connectDB } from '@/lib/db'
 import { UpdateWebhookSchema } from '@/lib/validators/webhookSchema'
 import Webhook from '@/models/Webhook'
+import WebhookDelivery from '@/models/WebhookDelivery'
 
 type RouteContext = { params: Promise<{ id: string }> }
 
@@ -114,6 +115,8 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
     if (!deleted) {
       return NextResponse.json({ error: 'Webhook not found' }, { status: 404 })
     }
+
+    await WebhookDelivery.deleteMany({ webhookId: id, organizationId: auth.organizationId })
 
     return NextResponse.json({ success: true })
   } catch (error: unknown) {

@@ -50,6 +50,9 @@ export async function GET(req: NextRequest, context: RouteContext) {
       responseBody: d.responseBody ?? null,
       success: d.success,
       error: d.error ?? null,
+      attempts: d.attempts ?? 1,
+      nextAttemptAt:
+        d.nextAttemptAt instanceof Date ? d.nextAttemptAt.toISOString() : null,
       deliveredAt:
         d.deliveredAt instanceof Date ? d.deliveredAt.toISOString() : d.deliveredAt,
     }))

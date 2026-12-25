@@ -1,11 +1,22 @@
 import crypto from 'crypto'
+import type { Types } from 'mongoose'
 import { connectDB } from '@/lib/db'
-import Webhook from '@/models/Webhook'
-import WebhookDelivery from '@/models/WebhookDelivery'
+import Webhook, { type IWebhookDocument } from '@/models/Webhook'
+import WebhookDelivery, { type IWebhookDeliveryDocument } from '@/models/WebhookDelivery'
 import type { WebhookEvent } from '@/types/webhook'
 
-const MAX_FAILURES = 10
+type LeanWebhook = IWebhookDocument & { _id: Types.ObjectId }
+type LeanDelivery = IWebhookDeliveryDocument & { _id: Types.ObjectId }
+
+/** Events in a row that could not be delivered, even after all retries. */
+const MAX_UNDELIVERED = 10
 const DELIVERY_TIMEOUT_MS = 10_000
+/** How long an attempt can take at most. After that, another process may repeat it. */
+const LEASE_MS = 60_000
+
+const MINUTE_MS = 60_000
+/** Waiting times after the first, second… failed attempt. */
+const RETRY_DELAYS_MS = [1, 5, 30, 2 * 60, 8 * 60].map((minutes) => minutes * MINUTE_MS)
 
 /**
  * Sign a webhook payload using HMAC-SHA256.
@@ -24,10 +35,54 @@ export function dealUpdateEvent(newStatus: unknown): WebhookEvent {
   return 'deal.updated'
 }
 
+interface AttemptResult {
+  success: boolean
+  responseStatus: number | null
+  responseBody: string | null
+  error: string | null
+}
+
+/** Sends one signed request. Never throws. */
+export async function postToWebhook(
+  webhook: Pick<IWebhookDocument, 'url' | 'secret'> & { _id: Types.ObjectId },
+  deliveryId: string,
+  message: { event: string; organizationId: string; data: Record<string, unknown>; timestamp: string }
+): Promise<AttemptResult> {
+  const body = JSON.stringify(message)
+  try {
+    const response = await fetch(webhook.url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Webhook-Signature': signWebhookPayload(body, webhook.secret),
+        'X-EuroCRM-Event': message.event,
+        'X-EuroCRM-Event-ID': deliveryId,
+        'X-EuroCRM-Delivery': String(webhook._id),
+      },
+      body,
+      signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS),
+    })
+    return {
+      success: response.ok,
+      responseStatus: response.status,
+      responseBody: (await response.text()).slice(0, 10000),
+      error: null,
+    }
+  } catch (error: unknown) {
+    return {
+      success: false,
+      responseStatus: null,
+      responseBody: null,
+      error: error instanceof Error ? error.message : String(error),
+    }
+  }
+}
+
 /**
- * Fire webhooks for the given event to all active subscribers in the organization.
- * This is fire-and-forget from the caller's perspective — errors are logged and recorded
- * but do not propagate. Webhooks that fail >= MAX_FAILURES times are automatically disabled.
+ * Sends an event to all active subscribers in the organization. Never throws.
+ *
+ * Each delivery is stored before the first attempt. If that fails, or the
+ * process stops, the worker in `webhookWorker.ts` tries again.
  */
 export async function fireWebhooks(
   organizationId: string,
@@ -41,112 +96,112 @@ export async function fireWebhooks(
       organizationId,
       active: true,
       events: event,
-    }).lean<Record<string, unknown>[]>()
-
+    }).lean<LeanWebhook[]>()
     if (webhooks.length === 0) return
 
-    const payload = JSON.stringify({
-      event,
-      organizationId,
-      data,
-      timestamp: new Date().toISOString(),
-    })
+    const now = new Date()
+    const deliveries = await WebhookDelivery.insertMany(
+      webhooks.map((webhook) => ({
+        webhookId: webhook._id,
+        organizationId,
+        event,
+        // As the receiver gets it, so that a retry sends exactly the same
+        payload: JSON.parse(JSON.stringify(data)),
+        success: false,
+        occurredAt: now,
+        deliveredAt: now,
+        attempts: 1,
+        nextAttemptAt: new Date(now.getTime() + LEASE_MS),
+      }))
+    )
 
-    // Deliver to all subscribers concurrently — do not block on individual failures
-    await Promise.allSettled(
-      webhooks.map((webhook) => deliverWebhook(webhook, event, payload, data))
+    await Promise.all(
+      deliveries.map((delivery, i) => attemptDelivery(delivery.toObject(), webhooks[i]))
     )
   } catch (error: unknown) {
-    console.error('[fireWebhooks] Failed to query webhooks:', error)
+    console.error('[webhooks] Failed to deliver an event:', error)
   }
 }
 
-async function deliverWebhook(
-  webhook: Record<string, unknown>,
-  event: string,
-  payload: string,
-  data: Record<string, unknown>
+/**
+ * Takes the delivery that has been due the longest, for one more attempt.
+ *
+ * Not scoped to an organization, on purpose: the worker serves all of them, and
+ * everything done with the delivery afterwards is scoped to its organization.
+ */
+export function claimDueDelivery(busyWebhookIds: string[]): Promise<LeanDelivery | null> {
+  const now = new Date()
+  return WebhookDelivery.findOneAndUpdate(
+    { nextAttemptAt: { $lte: now }, webhookId: { $nin: busyWebhookIds } },
+    { $set: { nextAttemptAt: new Date(now.getTime() + LEASE_MS) }, $inc: { attempts: 1 } },
+    { sort: { nextAttemptAt: 1 }, returnDocument: 'after' }
+  ).lean<LeanDelivery | null>()
+}
+
+export async function retryDelivery(delivery: LeanDelivery): Promise<void> {
+  const { webhookId, organizationId } = delivery
+  // Loaded again for every attempt: a corrected address also helps waiting events
+  const webhook = await Webhook.findOne({
+    _id: webhookId,
+    organizationId,
+    active: true,
+  }).lean<LeanWebhook | null>()
+
+  if (webhook) await attemptDelivery(delivery, webhook)
+  else await dropWaitingDeliveries(webhookId, organizationId)
+}
+
+async function attemptDelivery(delivery: LeanDelivery, webhook: LeanWebhook): Promise<void> {
+  const { organizationId, attempts } = delivery
+  const result = await postToWebhook(webhook, String(delivery._id), {
+    event: delivery.event,
+    organizationId: String(organizationId),
+    data: delivery.payload,
+    timestamp: delivery.occurredAt.toISOString(),
+  })
+
+  const now = new Date()
+  const retryDelay = result.success ? undefined : RETRY_DELAYS_MS[attempts - 1]
+  // Does nothing if the delivery was deleted meanwhile, for example by a GDPR erasure
+  await WebhookDelivery.updateOne(
+    { _id: delivery._id, organizationId },
+    retryDelay === undefined
+      ? { $set: { ...result, deliveredAt: now }, $unset: { nextAttemptAt: '' } }
+      : {
+          $set: { ...result, deliveredAt: now, nextAttemptAt: new Date(now.getTime() + retryDelay) },
+        }
+  )
+
+  const filter = { _id: webhook._id, organizationId }
+  if (result.success) {
+    await Webhook.updateOne(filter, { $set: { failureCount: 0, lastDeliveryAt: now } })
+    return
+  }
+
+  const isGivenUp = retryDelay === undefined
+  const updated = await Webhook.findOneAndUpdate(
+    filter,
+    { $set: { lastDeliveryAt: now }, $inc: { failureCount: isGivenUp ? 1 : 0 } },
+    { returnDocument: 'after' }
+  ).lean<LeanWebhook | null>()
+
+  if (isGivenUp && updated?.active && updated.failureCount >= MAX_UNDELIVERED) {
+    console.warn(`[webhooks] Disabling webhook ${String(webhook._id)}: too many undelivered events`)
+    await Webhook.updateOne(filter, { $set: { active: false } })
+    await dropWaitingDeliveries(webhook._id, organizationId)
+  }
+}
+
+/** Events must not arrive long after the fact when a webhook is switched on again. */
+async function dropWaitingDeliveries(
+  webhookId: Types.ObjectId,
+  organizationId: Types.ObjectId
 ): Promise<void> {
-  const webhookId = (webhook._id as { toString(): string }).toString()
-  const organizationId = (webhook.organizationId as { toString(): string }).toString()
-  const url = webhook.url as string
-  const secret = webhook.secret as string
-
-  const signature = signWebhookPayload(payload, secret)
-
-  let responseStatus: number | undefined
-  let responseBody: string | undefined
-  let success = false
-  let errorMessage: string | undefined
-
-  try {
-    const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), DELIVERY_TIMEOUT_MS)
-
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Webhook-Signature': signature,
-        'X-EuroCRM-Event': event,
-        'X-EuroCRM-Delivery': webhookId,
-      },
-      body: payload,
-      signal: controller.signal,
-    })
-
-    clearTimeout(timeoutId)
-
-    responseStatus = response.status
-    responseBody = (await response.text()).slice(0, 10000)
-    success = response.ok
-  } catch (err: unknown) {
-    errorMessage = err instanceof Error ? err.message : String(err)
-    success = false
-  }
-
-  // Persist delivery record
-  try {
-    await WebhookDelivery.create({
-      webhookId,
-      organizationId,
-      event,
-      payload: data,
-      responseStatus,
-      responseBody,
-      success,
-      error: errorMessage,
-      deliveredAt: new Date(),
-    })
-  } catch (err: unknown) {
-    console.error('[fireWebhooks] Failed to create delivery record:', err)
-  }
-
-  // Update the webhook's failure count and lastDeliveryAt
-  try {
-    if (success) {
-      await Webhook.findByIdAndUpdate(webhookId, {
-        $set: { failureCount: 0, lastDeliveryAt: new Date() },
-      })
-    } else {
-      const currentFailures = (webhook.failureCount as number) ?? 0
-      const newFailureCount = currentFailures + 1
-
-      const update: Record<string, unknown> = {
-        $set: { lastDeliveryAt: new Date() },
-        $inc: { failureCount: 1 },
-      }
-
-      if (newFailureCount >= MAX_FAILURES) {
-        console.warn(
-          `[fireWebhooks] Disabling webhook ${webhookId} after ${newFailureCount} failures`
-        )
-        ;(update.$set as Record<string, unknown>).active = false
-      }
-
-      await Webhook.findByIdAndUpdate(webhookId, update)
+  await WebhookDelivery.updateMany(
+    { webhookId, organizationId, nextAttemptAt: { $exists: true } },
+    {
+      $set: { error: 'Not delivered, because the webhook was switched off' },
+      $unset: { nextAttemptAt: '' },
     }
-  } catch (err: unknown) {
-    console.error('[fireWebhooks] Failed to update webhook status:', err)
-  }
+  )
 }
