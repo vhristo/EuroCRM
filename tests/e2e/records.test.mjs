@@ -37,7 +37,7 @@ describe('a partial update keeps the fields it does not mention', () => {
     },
     lead: {
       path: '/api/leads',
-      create: { name: 'L', source: 'referral', status: 'qualified' },
+      create: { name: 'L', source: 'referral', status: 'qualified', tags: ['vip'] },
       update: { phone: '123' },
     },
     deal: {
@@ -192,6 +192,67 @@ test('a public form creates a lead', async () => {
   })
   assert.equal(status, 201)
   assert.ok(await db.collection('leads').findOne({ organizationId: company.organizationId, name: 'Web Lead' }))
+})
+
+describe('tags of a lead', () => {
+  const newLead = (fields) =>
+    company.create('/api/leads', { name: 'Tag Lead', source: 'other', ...fields })
+  const convert = async (id) => {
+    const { contact } = await company.create(`/api/leads/${id}/convert`, {
+      dealTitle: 'D', dealValue: 1, currency: 'EUR', stage, pipelineId,
+    })
+    return contact.tags
+  }
+
+  test('are added by an automation, also to a lead from before leads had tags', async () => {
+    const { id } = await newLead()
+    const _id = new ObjectId(id)
+    await db.collection('leads').updateOne({ _id }, { $unset: { tags: '' } })
+    const { id: workflowId } = await company.create('/api/workflows', {
+      name: 'Tag', trigger: 'lead_created',
+      actions: [{ type: 'add_tag', config: { tag: 'from {{source}}' } }],
+    })
+    const second = await newLead({ tags: ['vip'] })
+    await waitUntil('the tag is there', async () => {
+      const lead = await db.collection('leads').findOne({ _id: new ObjectId(second.id) })
+      return lead.tags.join() === 'vip,from other'
+    })
+    await company.api('DELETE', `/api/workflows/${workflowId}`)
+    assert.deepEqual(await convert(id), ['converted-lead'])
+  })
+
+  test('move to the contact, which stays within the limit', async () => {
+    assert.deepEqual(await convert((await newLead({ tags: ['a', 'b'] })).id), ['a', 'b', 'converted-lead'])
+    const many = Array.from({ length: 20 }, (_, i) => `t${i}`)
+    assert.deepEqual(await convert((await newLead({ tags: many })).id), many)
+    const response = await company.api('POST', '/api/leads', {
+      name: 'L', source: 'other', tags: [...many, 'x'],
+    })
+    assert.equal(response.status, 400)
+  })
+})
+
+test('a restart puts deals with a stage name instead of an id back on the board', async () => {
+  const other = await createCompany({ app, db })
+  const { stages } = await db.collection('pipelines').findOne({ _id: new ObjectId(pipelineId) })
+  const [broken, correct, unknown, foreign] = await Promise.all(
+    Array.from({ length: 4 }, () => company.create('/api/deals', newDeal())))
+  const change = ({ id }, fields) =>
+    db.collection('deals').updateOne({ _id: new ObjectId(id) }, { $set: fields })
+  await change(broken, { stage: stages[2].name })
+  await change(correct, { stage: stages[1].id })
+  await change(unknown, { stage: 'Removed stage' })
+  await change(foreign, { stage: stages[2].name, organizationId: other.organizationId })
+  const stored = ({ id }) => db.collection('deals').findOne({ _id: new ObjectId(id) })
+  const { updatedAt } = await stored(broken)
+
+  await app.kill()
+  await app.start()
+  await waitUntil('it is repaired', async () => (await stored(broken)).stage === stages[2].id)
+  assert.deepEqual((await stored(broken)).updatedAt, updatedAt)
+  assert.equal((await stored(correct)).stage, stages[1].id)
+  assert.equal((await stored(unknown)).stage, 'Removed stage')
+  assert.equal((await stored(foreign)).stage, stages[2].name)
 })
 
 test('the API requires a login or an API key', async () => {

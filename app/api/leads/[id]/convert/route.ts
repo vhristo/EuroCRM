@@ -9,6 +9,8 @@ import { evaluateWorkflows } from '@/lib/workflows/engine'
 import { serializeContact, serializeDeal, serializeLead } from '@/lib/v1/handlers'
 import { fireWebhooks } from '@/lib/webhooks'
 
+const MAX_CONTACT_TAGS = 20
+
 interface RouteContext {
   params: Promise<{ id: string }>
 }
@@ -50,7 +52,8 @@ export async function POST(req: NextRequest, context: RouteContext) {
     phone: lead.phone,
     company: lead.company,
     currency: parsed.data.currency,
-    tags: ['converted-lead'],
+    // The marker comes last: a contact with more tags than allowed could not be edited
+    tags: [...new Set([...lead.tags, 'converted-lead'])].slice(0, MAX_CONTACT_TAGS),
     ownerId: auth.userId,
   })
 

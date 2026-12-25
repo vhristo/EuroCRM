@@ -5,7 +5,6 @@ import { useForm, Controller } from 'react-hook-form'
 import type { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
-  Autocomplete,
   Box,
   Button,
   CircularProgress,
@@ -24,6 +23,7 @@ import {
 import { useGetCustomFieldsQuery } from '@/store/api/customFieldsApi'
 import { validateCustomFieldValues } from '@/lib/validators/customFieldSchema'
 import { CustomFieldRenderer } from '@/components/shared/CustomFieldRenderer'
+import { TagsField } from '@/components/shared/TagsField'
 import type { IContact } from '@/types/contact'
 import { CURRENCIES } from '@/utils/constants'
 
@@ -33,16 +33,6 @@ interface ContactFormProps {
   onSuccess: (contact: IContact) => void
   onCancel?: () => void
 }
-
-const SUGGESTED_TAGS = [
-  'VIP',
-  'Prospect',
-  'Customer',
-  'Partner',
-  'Supplier',
-  'Hot Lead',
-  'Cold Lead',
-]
 
 export function ContactForm({ contact, onSuccess, onCancel }: ContactFormProps) {
   const isEditing = Boolean(contact)
@@ -330,26 +320,11 @@ export function ContactForm({ contact, onSuccess, onCancel }: ContactFormProps) 
             name="tags"
             control={control}
             render={({ field }) => (
-              <Autocomplete
-                multiple
-                freeSolo
-                options={SUGGESTED_TAGS}
-                value={field.value}
-                onChange={(_event, newValue) =>
-                  field.onChange(newValue as string[])
-                }
-                renderInput={(params) => (
-                  <TextField
-                    {...params}
-                    label="Tags"
-                    size="small"
-                    placeholder="Add tag..."
-                    error={Boolean(errors.tags)}
-                    helperText={
-                      errors.tags?.message ?? 'Press Enter to add a custom tag'
-                    }
-                  />
-                )}
+              <TagsField
+                value={field.value ?? []}
+                onChange={field.onChange}
+                error={errors.tags?.message}
+                size="small"
               />
             )}
           />

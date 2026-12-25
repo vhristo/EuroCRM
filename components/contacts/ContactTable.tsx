@@ -4,7 +4,6 @@ import { useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   Box,
-  Chip,
   IconButton,
   Tooltip,
 } from '@mui/material'
@@ -23,6 +22,7 @@ import {
 } from '@/store/api/contactsApi'
 import { useDebounce } from '@/hooks/useDebounce'
 import { formatDate } from '@/utils/formatters'
+import { TagChips } from '@/components/shared/TagChips'
 import type { IContact } from '@/types/contact'
 
 export function ContactTable() {
@@ -119,25 +119,7 @@ export function ContactTable() {
       minWidth: 140,
       sortable: false,
       renderCell: (params: GridRenderCellParams<IContact, string[]>) => (
-        <Box
-          display="flex"
-          gap={0.5}
-          flexWrap="wrap"
-          alignItems="center"
-          height="100%"
-        >
-          {(params.value ?? []).slice(0, 3).map((tag) => (
-            <Chip key={tag} label={tag} size="small" variant="outlined" />
-          ))}
-          {(params.value ?? []).length > 3 && (
-            <Chip
-              label={`+${(params.value ?? []).length - 3}`}
-              size="small"
-              variant="outlined"
-              color="default"
-            />
-          )}
-        </Box>
+        <TagChips tags={params.value} />
       ),
     },
     {

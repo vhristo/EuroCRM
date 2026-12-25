@@ -174,6 +174,7 @@ export async function anonymizeContact(
       email: erasedEmail,
       phone: null,
       company: null,
+      tags: [],
       notes: null,
       customFields: {},
     },

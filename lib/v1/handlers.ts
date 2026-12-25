@@ -48,6 +48,8 @@ export function serializeLead(l: Record<string, unknown>): Record<string, unknow
     _id: undefined,
     organizationId: (l.organizationId as { toString(): string }).toString(),
     ownerId: (l.ownerId as { toString(): string }).toString(),
+    // Leads from before leads had tags
+    tags: l.tags ?? [],
     convertedToDealId: l.convertedToDealId
       ? (l.convertedToDealId as { toString(): string }).toString()
       : null,

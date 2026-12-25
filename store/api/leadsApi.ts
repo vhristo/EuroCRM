@@ -10,6 +10,8 @@ interface ILead {
   company?: string
   source: string
   status: string
+  /** Missing on leads from before leads had tags */
+  tags?: string[]
   notes?: string
   ownerId: string
   convertedToDealId?: string | null
@@ -33,6 +35,7 @@ interface CreateLeadInput {
   phone?: string
   company?: string
   source?: string
+  tags?: string[]
   notes?: string
 }
 

@@ -16,7 +16,7 @@ const UPDATABLE_FIELDS = {
     'firstName', 'lastName', 'email', 'phone', 'company', 'jobTitle',
     'country', 'city', 'address', 'currency', 'tags', 'notes',
   ],
-  Lead: ['name', 'email', 'phone', 'company', 'source', 'status', 'notes'],
+  Lead: ['name', 'email', 'phone', 'company', 'source', 'status', 'tags', 'notes'],
   Activity: ['type', 'subject', 'description', 'dueDate'],
 } as const satisfies Record<string, readonly string[]>
 
