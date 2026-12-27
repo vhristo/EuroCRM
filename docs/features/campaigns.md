@@ -148,9 +148,9 @@ Every campaign email contains an unsubscribe link. To choose where it goes, use 
 A body without the tag gets a short footer with the link. The emails also carry the `List-Unsubscribe` headers (RFC 8058) that mail apps such as Gmail use to show their own unsubscribe button. That button needs `NEXT_PUBLIC_APP_URL` to be a public `https://` address.
 
 - The link opens a page with a confirmation button. Opening it changes nothing, because mail scanners follow links on their own.
-- It applies to the email address across the whole organization: all future campaigns, and any still being sent. Other organizations are not affected.
+- It applies to the email address across the whole organization: all future campaigns, any still being sent, and the emails that [automations](./automations.md#send_email) send to contacts and leads. Those emails contain the same link. Other organizations are not affected.
 - It outlasts the contact. Deleting, re-creating or [erasing](../gdpr.md) a contact does not resubscribe the address. Only a hash of the address is stored (`EmailSuppression`).
-- It does not block [individual emails](./email.md).
+- It does not block [individual emails](./email.md) or the automatic reply to a web form the person sends.
 - Links keep working after the campaign is deleted. They are signed with `ENCRYPTION_KEY`, so changing that key breaks the links in emails already sent.
 
 Someone who asks to be removed in another way can be unsubscribed on their contact page, which is also where a person can be resubscribed at their request.

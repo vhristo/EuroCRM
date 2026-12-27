@@ -14,7 +14,7 @@ interface CampaignSubscriptionProps {
   contact: IContact
 }
 
-/** Shows whether the contact receives campaigns, and records requests made outside of an email. */
+/** Shows whether the contact receives campaigns and automatic emails, and records requests made outside of an email. */
 export function CampaignSubscription({ contact }: CampaignSubscriptionProps) {
   const dispatch = useAppDispatch()
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -41,7 +41,7 @@ export function CampaignSubscription({ contact }: CampaignSubscriptionProps) {
     <Box display="flex" alignItems="center" justifyContent="space-between" gap={1} py={0.75}>
       <Box>
         <Typography variant="caption" color="text.secondary" display="block">
-          Campaign emails
+          Campaigns and automatic emails
         </Typography>
         <Typography variant="body2" color={isUnsubscribed ? 'error' : undefined}>
           {contact.unsubscribedAt
@@ -55,11 +55,11 @@ export function CampaignSubscription({ contact }: CampaignSubscriptionProps) {
 
       <ConfirmDialog
         open={confirmOpen}
-        title={isUnsubscribed ? 'Resubscribe to campaigns' : 'Unsubscribe from campaigns'}
+        title={isUnsubscribed ? 'Resubscribe this contact' : 'Unsubscribe this contact'}
         message={
           isUnsubscribed
-            ? `${contact.email} unsubscribed. Only continue if this person asked to receive campaigns again.`
-            : `${contact.email} will no longer receive campaigns. You can still email this person individually.`
+            ? `${contact.email} unsubscribed. Only continue if this person asked to receive campaigns and automatic emails again.`
+            : `${contact.email} will no longer receive campaigns and automatic emails. You can still email this person individually.`
         }
         confirmLabel={isUnsubscribed ? 'Resubscribe' : 'Unsubscribe'}
         onConfirm={handleConfirm}

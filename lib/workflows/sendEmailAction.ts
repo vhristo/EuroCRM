@@ -1,13 +1,15 @@
 import { nanoid } from 'nanoid'
 import type { Types } from 'mongoose'
 import { z } from 'zod'
-import { escapeHtml } from '@/lib/campaignProcessor'
+import { escapeHtml, unsubscribeFooter } from '@/lib/campaignProcessor'
 import { getUnsubscribedAt, hashEmail } from '@/lib/campaigns/suppression'
+import { createUnsubscribeToken, unsubscribeUrl } from '@/lib/campaigns/unsubscribeLink'
 import { connectDB } from '@/lib/db'
 import { sendEmail } from '@/lib/email'
 import Contact from '@/models/Contact'
 import EmailConfig from '@/models/EmailConfig'
 import EmailMessage from '@/models/EmailMessage'
+import Organization from '@/models/Organization'
 import { formatCurrency, formatDate } from '@/utils/formatters'
 import type { ActionContext, ActionResult } from './actions'
 import { replaceTemplateVars } from './templateReplacer'
@@ -55,8 +57,10 @@ export async function executeSendEmail(
   const to = recipient.data
   const emailHash = hashEmail(to)
 
+  // The address of a contact or lead, and not a fixed one such as a colleague's.
+  const isFromRecord = toTemplate.includes('{{')
   // Whoever fills in a public form chooses this address, and it may not be theirs.
-  const isFormReply = context.trigger === 'form_submitted' && toTemplate.includes('{{')
+  const isFormReply = isFromRecord && context.trigger === 'form_submitted'
 
   // Someone who has just sent a form expects the answer to it.
   if (!isFormReply && (await getUnsubscribedAt(organizationId, emailHash))) {
@@ -125,8 +129,14 @@ export async function executeSendEmail(
   }
 
   try {
+    // Not for a colleague at a fixed address, nor for someone who has just asked for this email.
+    const unsubscribeParts =
+      isFromRecord && !isFormReply
+        ? await withUnsubscribeLink(content, organizationId, String(message._id), emailHash)
+        : {}
     await sendEmail(emailConfig, {
       ...content,
+      ...unsubscribeParts,
       autoSubmitted: isFormReply ? 'auto-replied' : 'auto-generated',
     })
   } catch (error: unknown) {
@@ -145,6 +155,33 @@ export async function executeSendEmail(
   message.sentAt = new Date()
   await message.save()
   return { success: true }
+}
+
+/**
+ * Only for the email that goes out. The stored copy has no link, because a
+ * colleague reading it could unsubscribe the recipient with it.
+ */
+async function withUnsubscribeLink(
+  { htmlBody, textBody }: { htmlBody: string; textBody: string },
+  organizationId: string,
+  messageId: string,
+  emailHash: string
+): Promise<{ htmlBody: string; textBody: string; unsubscribeUrl: string }> {
+  const organization = await Organization.findOne({ _id: organizationId })
+    .select('name')
+    .lean<{ name: string } | null>()
+  const link = unsubscribeUrl(
+    createUnsubscribeToken({ organizationId, recipientId: messageId, emailHash })
+  )
+  const footer = unsubscribeFooter({
+    organizationName: organization?.name ?? 'this sender',
+    unsubscribeUrl: link,
+  })
+  return {
+    htmlBody: htmlBody + footer.html,
+    textBody: textBody + footer.text,
+    unsubscribeUrl: link,
+  }
 }
 
 function isFilled(value: unknown): value is string {

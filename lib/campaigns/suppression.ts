@@ -8,7 +8,7 @@ export function hashEmail(email: string): string {
   return createHash('sha256').update(email.trim().toLowerCase()).digest('hex')
 }
 
-/** When the address unsubscribed, or null if it may receive campaigns. */
+/** When the address unsubscribed, or null if it may receive campaigns and automatic emails. */
 export async function getUnsubscribedAt(
   organizationId: OrganizationId,
   emailHash: string

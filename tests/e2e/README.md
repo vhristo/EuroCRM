@@ -35,7 +35,7 @@ attached as an artifact.
 | `campaign-delivery` | Everyone gets each email once; pausing, retries and mail server errors |
 | `campaign-recovery` | Crashes while sending, two app servers at once, MongoDB starting late |
 | `campaign-schedule` | Starting on time, cancelling, downtime, two app servers at once |
-| `automations` | Emails sent by automations, automatic replies to web forms and their limits |
+| `automations` | Emails sent by automations and their unsubscribe link, automatic replies to web forms and their limits |
 | `email-tracking` | Opens and clicks, and that made-up links do not redirect |
 | `unsubscribe` | Links, one-click headers, resubscribing |
 | `webhooks` | Events for changes in the app, by web forms and by automations; signatures, retries and switching off |

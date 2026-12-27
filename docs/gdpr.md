@@ -47,7 +47,7 @@ The export includes:
 | `leads` | Leads with the person's address, including the one the contact was converted from |
 | `emails` | Individual emails sent to the person, and automatic emails to colleagues about them: content, status, and opens and clicks with IP address and browser |
 | `campaigns` | Campaigns the person was a recipient of: name, subject, status, and when it was sent, opened, clicked or unsubscribed from |
-| `campaignSubscriptions` | Each known address, and when it unsubscribed from campaigns (`null` if it did not) |
+| `campaignSubscriptions` | Each known address, and when it unsubscribed from campaigns and automatic emails (`null` if it did not) |
 | `dataRequests` | Earlier exports and erasure requests, with dates |
 
 The export and the [erasure](#on-other-records) use the same rules to decide which records belong to the person.
@@ -162,7 +162,7 @@ An erasure can be run again on the same contact. This finishes one that failed p
 
 #### Campaign unsubscribes
 
-If the address unsubscribed from campaigns, that entry is kept so the person is not emailed again if they are re-imported. It holds a hash of the address, not the address itself.
+If the address unsubscribed from campaigns and automatic emails, that entry is kept so the person is not emailed again if they are re-imported. It holds a hash of the address, not the address itself.
 
 ### Two-step confirmation
 
