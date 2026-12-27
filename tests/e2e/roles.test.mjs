@@ -158,6 +158,62 @@ describe('other actions on records', () => {
   })
 })
 
+describe('handing over records', () => {
+  test('a manager gives a record to a sales rep, with its activities', async () => {
+    const user = await addMember(context, admin, 'sales_rep')
+    const given = await createRecords(admin, 'Given', 1)
+    const note = await rep.create('/api/activities', { type: 'note', subject: 'Of someone else' })
+    await db.collection('activities').updateOne(
+      { _id: new ObjectId(note.id) },
+      { $set: { dealId: new ObjectId(given.deals) } }
+    )
+    for (const kind of ['contacts', 'deals', 'leads']) {
+      assert.equal((await user.api('GET', `/api/${kind}/${given[kind]}`)).status, 404)
+      const body = { ownerId: String(user.userId) }
+      assert.equal((await manager.api('PUT', `/api/${kind}/${given[kind]}/owner`, body)).status, 200)
+      assert.deepEqual(idsIn(await user.api('GET', `/api/${kind}`)), [given[kind]])
+    }
+    assert.deepEqual(idsIn(await user.api('GET', '/api/activities')), [given.activities])
+    assert.equal(String((await stored('activities', note.id)).ownerId), String(rep.userId))
+    await admin.api('DELETE', `/api/activities/${note.id}`)
+  })
+
+  test('only managers and admins can do it, and only within the company', async () => {
+    const stranger = await createCompany(context)
+    for (const kind of ['contacts', 'deals', 'leads']) {
+      const path = `/api/${kind}/${own[kind]}/owner`
+      await assertForbidden(rep, 'PUT', path, { ownerId: String(admin.userId) })
+      for (const ownerId of [String(stranger.userId), 'nonsense', undefined]) {
+        assert.equal((await admin.api('PUT', path, { ownerId })).status, 400, `${path} ${ownerId}`)
+      }
+      const foreign = await stranger.api('PUT', path, { ownerId: String(stranger.userId) })
+      assert.equal(foreign.status, 404)
+      assert.equal(String((await stored(kind, own[kind])).ownerId), String(rep.userId))
+    }
+  })
+
+  test('a converted lead stays with its owner', async () => {
+    const user = await addMember(context, admin, 'sales_rep')
+    const convert = async (id) => {
+      const { status, body } = await manager.api('POST', `/api/leads/${id}/convert`, {
+        pipelineId: pipeline.id, stage: pipeline.stages[0].id, dealTitle: 'Won over', dealValue: 1,
+      })
+      assert.equal(status, 201)
+      return [body.contact.ownerId, body.deal.ownerId]
+    }
+    const lead = await user.create('/api/leads', { name: 'Mine', source: 'referral' })
+    assert.deepEqual(await convert(lead.id), [String(user.userId), String(user.userId)])
+
+    // As with leads from the public API, or of someone who left before records were handed over
+    const orphan = await user.create('/api/leads', { name: 'Orphan', source: 'referral' })
+    await db.collection('leads').updateOne(
+      { _id: new ObjectId(orphan.id) },
+      { $set: { ownerId: admin.organizationId } }
+    )
+    assert.deepEqual(await convert(orphan.id), [String(manager.userId), String(manager.userId)])
+  })
+})
+
 describe('links between records', () => {
   test("a sales rep cannot link to somebody else's contact or deal", async () => {
     const activity = { type: 'call', subject: 'Linked' }
@@ -344,7 +400,11 @@ test('the pages of a sales rep work and offer only what is allowed', async () =>
     name: 'Contact form',
     fields: [{ id: '1', name: 'name', label: 'Name', type: 'text', required: true, order: 0, mapTo: 'name' }],
   })
-  const FORBIDDEN = ['Delete', 'delete contact', 'New Campaign', 'send campaign', 'delete campaign',
+  const workflow = await admin.create('/api/workflows', {
+    name: 'Tag deals', trigger: 'deal_created', conditions: [], active: false,
+    actions: [{ type: 'add_tag', config: { tag: 'x' } }],
+  })
+  const FORBIDDEN = ['New Workflow', 'Update Workflow', 'Add Condition', 'Add Action', 'Delete', 'delete contact', 'New Campaign', 'send campaign', 'delete campaign',
     'Send Campaign', 'Schedule', 'Preview with sample data', 'Edit campaign', 'New Form', 'Save Changes', 'Create Form']
   // [path, a text to wait for, buttons only managers and admins have there]
   const pages = [
@@ -361,6 +421,8 @@ test('the pages of a sales rep work and offer only what is allowed', async () =>
     ['/web-forms', 'Contact form', ['New Form', 'Delete']],
     [`/web-forms/${form.id}`, 'PREVIEW', ['Save Changes']],
     ['/web-forms/new', 'PREVIEW', ['Create Form']],
+    ['/workflows', 'Tag deals', ['New Workflow', 'Delete']],
+    [`/workflows/${workflow.id}`, 'Tag deals', ['Update Workflow', 'Add Condition', 'Add Action']],
     ['/email', 'Email', []],
     ['/reports', 'Report', []],
   ]
@@ -377,7 +439,7 @@ test('the pages of a sales rep work and offer only what is allowed', async () =>
         const button = (name) => page.locator('main').getByRole('button', { name, exact: true })
         await check({ page, path, button, buttons })
         assert.deepEqual(browser.problems, [], path)
-        if (user === rep && /campaigns\/|web-forms\/|reports/.test(path)) {
+        if (user === rep && /campaigns\/|web-forms\/|workflows\/|reports/.test(path)) {
           await browser.screenshot(`rep${path.replaceAll('/', '-').slice(0, 14)}`)
         }
       }
@@ -390,10 +452,52 @@ test('the pages of a sales rep work and offer only what is allowed', async () =>
       for (const name of FORBIDDEN) assert.equal(await button(name).count(), 0, `${name} on ${path}`)
       assert.equal(await page.locator('main').getByText('Theirs').count(), 0, path)
       assert.equal(await page.getByRole('tab', { name: 'Recipients' }).count(), 0)
+      assert.equal(await page.getByLabel('Owner', { exact: true }).count(), 0, path)
+      if (path.startsWith('/workflows/')) assert.ok(await page.getByLabel('Workflow Name').isDisabled())
     }),
     // Proves that the names above are right
     visit(manager, async ({ path, button, buttons }) => {
       for (const name of buttons) assert.ok(await button(name).count(), `${name} on ${path}`)
     }),
   ])
+})
+
+test('a manager hands over records and finds the pipelines in the settings', async () => {
+  const user = await addMember(context, admin, 'sales_rep')
+  await db.collection('users').updateOne(
+    { _id: user.userId },
+    { $set: { firstName: 'Rita', lastName: 'Rep' } }
+  )
+  const given = await createRecords(admin, 'Handed', 1)
+  const ownerOf = async (kind) => String((await stored(kind, given[kind])).ownerId)
+  const browser = await openBrowser()
+  try {
+    const { page } = browser
+    await login(page, manager)
+    const choose = async () => {
+      await page.getByRole('combobox', { name: 'Owner' }).click()
+      await page.getByRole('option', { name: 'Rita Rep' }).click()
+    }
+    for (const kind of ['contacts', 'deals']) {
+      await page.goto(`${app.url}/${kind}/${given[kind]}`)
+      await choose()
+      await page.getByText('The owner was changed.').waitFor()
+      assert.equal(await ownerOf(kind), String(user.userId))
+      await browser.screenshot(`owner-${kind}`)
+    }
+    await page.goto(`${app.url}/leads`)
+    await page.getByRole('gridcell', { name: 'Handed', exact: true }).click()
+    await choose()
+    await browser.screenshot('owner-lead')
+    await page.getByRole('button', { name: 'Save Changes' }).click()
+    await page.getByRole('gridcell', { name: 'Rita Rep' }).waitFor()
+    assert.equal(await ownerOf('leads'), String(user.userId))
+
+    await page.goto(`${app.url}/settings`)
+    await page.getByRole('tab', { name: 'Pipelines' }).click()
+    await page.locator('main').getByText(pipeline.name).first().waitFor()
+    assert.deepEqual(browser.problems, [])
+  } finally {
+    await browser.close()
+  }
 })

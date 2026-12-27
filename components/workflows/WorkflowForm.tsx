@@ -26,6 +26,8 @@ interface WorkflowFormProps {
   onSubmit: (data: CreateWorkflowInput) => Promise<void>
   isLoading: boolean
   error?: string
+  /** For people who may look at a workflow but not change it. */
+  readOnly?: boolean
 }
 
 const DEFAULT_VALUES: CreateWorkflowInput = {
@@ -42,6 +44,7 @@ export default function WorkflowForm({
   onSubmit,
   isLoading,
   error,
+  readOnly = false,
 }: WorkflowFormProps) {
   const {
     control,
@@ -97,106 +100,126 @@ export default function WorkflowForm({
         <Alert severity="error">{error}</Alert>
       )}
 
-      {/* Basic Info */}
-      <Box className="flex flex-col gap-3">
-        <TextField
-          label="Workflow Name"
-          fullWidth
-          required
-          error={!!errors.name}
-          helperText={errors.name?.message}
-          {...register('name')}
+      {/* A disabled fieldset disables every field and button in it, except MUI's selects */}
+      <Box
+        component="fieldset"
+        disabled={readOnly}
+        className="flex flex-col gap-5"
+        sx={{
+          border: 0,
+          p: 0,
+          m: 0,
+          minWidth: 0,
+          ...(readOnly && {
+            '& .MuiSelect-select': { pointerEvents: 'none' },
+            // They add and remove conditions and actions
+            '& button': { display: 'none' },
+          }),
+        }}
+      >
+        {/* Basic Info */}
+        <Box className="flex flex-col gap-3">
+          <TextField
+            label="Workflow Name"
+            fullWidth
+            required
+            error={!!errors.name}
+            helperText={errors.name?.message}
+            {...register('name')}
+          />
+
+          <TextField
+            label="Description (optional)"
+            fullWidth
+            multiline
+            rows={2}
+            error={!!errors.description}
+            helperText={errors.description?.message}
+            {...register('description')}
+          />
+
+          <Controller
+            name="trigger"
+            control={control}
+            render={({ field }) => (
+              <TriggerSelector
+                value={field.value}
+                onChange={field.onChange}
+                error={!!errors.trigger}
+              />
+            )}
+          />
+
+          <Controller
+            name="active"
+            control={control}
+            render={({ field }) => (
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={field.value}
+                    onChange={(e) => field.onChange(e.target.checked)}
+                  />
+                }
+                label="Active"
+              />
+            )}
+          />
+        </Box>
+
+        <Divider />
+
+        {/* Conditions */}
+        <ConditionBuilder
+          conditions={conditions}
+          onChange={(updated) => setValue('conditions', updated, { shouldValidate: true })}
         />
 
-        <TextField
-          label="Description (optional)"
-          fullWidth
-          multiline
-          rows={2}
-          error={!!errors.description}
-          helperText={errors.description?.message}
-          {...register('description')}
+        {errors.conditions && (
+          <Typography variant="caption" color="error">
+            {typeof errors.conditions === 'object' && 'message' in errors.conditions
+              ? String(errors.conditions.message)
+              : 'Invalid conditions'}
+          </Typography>
+        )}
+
+        <Divider />
+
+        {/* Actions */}
+        <ActionBuilder
+          actions={actions}
+          onChange={(updated) => setValue('actions', updated, { shouldValidate: true })}
+          errors={actionErrors}
         />
 
-        <Controller
-          name="trigger"
-          control={control}
-          render={({ field }) => (
-            <TriggerSelector
-              value={field.value}
-              onChange={field.onChange}
-              error={!!errors.trigger}
-            />
-          )}
-        />
+        {errors.actions && (
+          <Typography variant="caption" color="error">
+            {typeof errors.actions === 'object' && 'message' in errors.actions
+              ? String(errors.actions.message)
+              : 'Check the highlighted actions'}
+          </Typography>
+        )}
 
-        <Controller
-          name="active"
-          control={control}
-          render={({ field }) => (
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={field.value}
-                  onChange={(e) => field.onChange(e.target.checked)}
-                />
-              }
-              label="Active"
-            />
-          )}
-        />
+        {/* Current trigger reminder */}
+        {trigger && (
+          <Typography variant="caption" color="text.secondary">
+            This workflow fires on: <strong>{trigger.replace(/_/g, ' ')}</strong>
+          </Typography>
+        )}
       </Box>
 
-      <Divider />
-
-      {/* Conditions */}
-      <ConditionBuilder
-        conditions={conditions}
-        onChange={(updated) => setValue('conditions', updated, { shouldValidate: true })}
-      />
-
-      {errors.conditions && (
-        <Typography variant="caption" color="error">
-          {typeof errors.conditions === 'object' && 'message' in errors.conditions
-            ? String(errors.conditions.message)
-            : 'Invalid conditions'}
-        </Typography>
+      {!readOnly && (
+        <Box className="flex justify-end gap-2 pt-2">
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={isLoading}
+            startIcon={isLoading ? <CircularProgress size={16} /> : undefined}
+          >
+            {initialData ? 'Update Workflow' : 'Create Workflow'}
+          </Button>
+        </Box>
       )}
-
-      <Divider />
-
-      {/* Actions */}
-      <ActionBuilder
-        actions={actions}
-        onChange={(updated) => setValue('actions', updated, { shouldValidate: true })}
-        errors={actionErrors}
-      />
-
-      {errors.actions && (
-        <Typography variant="caption" color="error">
-          {typeof errors.actions === 'object' && 'message' in errors.actions
-            ? String(errors.actions.message)
-            : 'Check the highlighted actions'}
-        </Typography>
-      )}
-
-      {/* Current trigger reminder */}
-      {trigger && (
-        <Typography variant="caption" color="text.secondary">
-          This workflow fires on: <strong>{trigger.replace(/_/g, ' ')}</strong>
-        </Typography>
-      )}
-
-      <Box className="flex justify-end gap-2 pt-2">
-        <Button
-          type="submit"
-          variant="contained"
-          disabled={isLoading}
-          startIcon={isLoading ? <CircularProgress size={16} /> : undefined}
-        >
-          {initialData ? 'Update Workflow' : 'Create Workflow'}
-        </Button>
-      </Box>
     </Box>
   )
 }

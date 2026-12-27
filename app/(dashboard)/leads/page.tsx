@@ -30,6 +30,7 @@ import {
   useConvertLeadMutation,
   type ILead,
 } from '@/store/api/leadsApi'
+import { useGetMembersQuery } from '@/store/api/teamApi'
 import { useGetPipelinesQuery } from '@/store/api/pipelineApi'
 import PageHeader from '@/components/layout/PageHeader'
 import { LeadFormDialog } from '@/components/leads/LeadFormDialog'
@@ -58,6 +59,8 @@ export default function LeadsPage() {
     status: statusFilter || undefined,
   })
   const canDelete = usePermission('leads:delete')
+  const canAssign = usePermission('records:assign')
+  const { data: team } = useGetMembersQuery(undefined, { skip: !canAssign })
   const [deleteLead] = useDeleteLeadMutation()
   const [convertLead] = useConvertLeadMutation()
   const { data: pipelines } = useGetPipelinesQuery()
@@ -100,6 +103,18 @@ export default function LeadsPage() {
     { field: 'tags', headerName: 'Tags', flex: 1.2, sortable: false, renderCell: (params) => (
       <TagChips tags={params.value} />
     )},
+    ...(canAssign
+      ? [{
+          field: 'ownerId',
+          headerName: 'Owner',
+          flex: 1,
+          sortable: false,
+          valueFormatter: (value: string) => {
+            const owner = team?.items.find((member) => member.userId === value)
+            return owner ? `${owner.firstName} ${owner.lastName}` : '—'
+          },
+        }]
+      : []),
     { field: 'createdAt', headerName: 'Created', flex: 1, valueFormatter: (value: string) => formatDate(value) },
     {
       field: 'actions',

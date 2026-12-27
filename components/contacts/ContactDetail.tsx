@@ -49,6 +49,7 @@ import Link from 'next/link'
 import type { ConfirmErasureResponse } from '@/store/api/gdprApi'
 import type { IContact } from '@/types/contact'
 import { usePermission } from '@/hooks/usePermission'
+import { RecordOwner } from '@/components/team/RecordOwner'
 
 interface ContactDetailProps {
   contact: IContact
@@ -280,6 +281,9 @@ export function ContactDetail({ contact }: ContactDetailProps) {
               value={contact.currency}
             />
             <CampaignSubscription contact={contact} />
+            <Box mt={2}>
+              <RecordOwner records="contacts" id={contact.id} ownerId={contact.ownerId} />
+            </Box>
           </Box>
         </Grid>
 

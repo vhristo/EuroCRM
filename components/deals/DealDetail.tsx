@@ -30,6 +30,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import PersonIcon from '@mui/icons-material/Person'
 import { usePermission } from '@/hooks/usePermission'
+import { RecordOwner } from '@/components/team/RecordOwner'
 
 interface DealDetailProps {
   deal: IDeal
@@ -212,6 +213,9 @@ export default function DealDetail({ deal }: DealDetailProps) {
                 label="Created"
                 value={deal.createdAt ? formatDate(deal.createdAt) : undefined}
               />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <RecordOwner records="deals" id={deal.id} ownerId={deal.ownerId} />
             </Grid>
             {deal.notes && (
               <Grid item xs={12}>

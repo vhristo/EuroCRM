@@ -15,9 +15,12 @@ import {
   TextField,
 } from '@mui/material'
 import type { z } from 'zod'
+import { OwnerSelect } from '@/components/team/OwnerSelect'
 import { TagsField } from '@/components/shared/TagsField'
 import { CreateLeadSchema, type CreateLeadInput } from '@/lib/validators/leadSchema'
 import { useCreateLeadMutation, useUpdateLeadMutation, type ILead } from '@/store/api/leadsApi'
+import { useAssignOwnerMutation } from '@/store/api/teamApi'
+import { usePermission } from '@/hooks/usePermission'
 import { LEAD_SOURCES, LEAD_STATUSES } from '@/utils/constants'
 
 interface LeadFormDialogProps {
@@ -30,6 +33,9 @@ interface LeadFormDialogProps {
 export function LeadFormDialog({ lead, onClose }: LeadFormDialogProps) {
   const [createLead] = useCreateLeadMutation()
   const [updateLead] = useUpdateLeadMutation()
+  const canAssign = usePermission('records:assign')
+  const [assignOwner] = useAssignOwnerMutation()
+  const [ownerId, setOwnerId] = useState(lead?.ownerId ?? '')
   const [error, setError] = useState<string | null>(null)
 
   const initialValues: CreateLeadInput = {
@@ -64,6 +70,9 @@ export function LeadFormDialog({ lead, onClose }: LeadFormDialogProps) {
         const changes = getChanges(initialValues, values)
         if (Object.keys(changes).length > 0) {
           await updateLead({ id: lead.id ?? lead._id, data: changes }).unwrap()
+        }
+        if (ownerId !== lead.ownerId) {
+          await assignOwner({ records: 'leads', id: lead.id ?? lead._id, ownerId }).unwrap()
         }
       } else {
         await createLead(values).unwrap()
@@ -160,6 +169,11 @@ export function LeadFormDialog({ lead, onClose }: LeadFormDialogProps) {
                 )}
               />
             </Grid>
+            {lead && canAssign && (
+              <Grid item xs={12}>
+                <OwnerSelect value={ownerId} onChange={setOwnerId} />
+              </Grid>
+            )}
             <Grid item xs={12}>
               <Controller
                 name="tags"

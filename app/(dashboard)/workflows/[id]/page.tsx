@@ -20,10 +20,12 @@ import {
 } from '@/store/api/workflowsApi'
 import type { CreateWorkflowInput } from '@/lib/validators/workflowSchema'
 import WorkflowForm from '@/components/workflows/WorkflowForm'
+import { usePermission } from '@/hooks/usePermission'
 import ExecutionLog from '@/components/workflows/ExecutionLog'
 
 export default function WorkflowDetailPage() {
   const { id } = useParams<{ id: string }>()
+  const canWrite = usePermission('workflows:write')
   const router = useRouter()
   const [activeTab, setActiveTab] = useState(0)
   const [formError, setFormError] = useState<string | undefined>()
@@ -94,7 +96,13 @@ export default function WorkflowDetailPage() {
       <Box className="flex-1 p-6 overflow-auto">
         {activeTab === 0 && (
           <Box sx={{ maxWidth: 800 }}>
+            {!canWrite && (
+              <Alert severity="info" sx={{ mb: 2 }}>
+                Only managers and administrators can change automations.
+              </Alert>
+            )}
             <WorkflowForm
+              readOnly={!canWrite}
               initialData={workflow}
               onSubmit={handleUpdate}
               isLoading={isUpdating}

@@ -266,6 +266,7 @@ Three roles are available:
 | `activities:read` | Yes | Yes | Yes (own only) |
 | `activities:write` | Yes | Yes | Yes (own only) |
 | `activities:delete` | Yes | Yes | No |
+| `records:assign` | Yes | Yes | No |
 | `reports:read` | Yes | Yes | Yes (own only) |
 | `pipeline:read` | Yes | Yes | Yes |
 | `pipeline:write` | Yes | Yes | No |
@@ -290,6 +291,7 @@ Three roles are available:
 
 - **Emails** have a sender instead of an owner: sales reps see the emails they sent themselves.
 - **Links:** a deal, activity or email can only be linked to a contact or deal that the user can open. A link that is already there can stay when the record is edited.
+- **Handing over:** `PUT /api/contacts/:id/owner`, and the same for deals and leads, gives a record to a colleague (`{ ownerId }`). Activities on it that belong to the previous owner move along. A contact and its deals are handed over separately.
 - **API keys** have their own permissions and are not limited to one owner.
 
 The matrix is in `lib/permissions.ts`. Routes use `requirePermission()` and `applyOwnerFilter()` from `lib/rbac.ts`; the interface hides actions with `usePermission()`:
