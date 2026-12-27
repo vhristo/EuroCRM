@@ -140,7 +140,9 @@ Sends an email through the SMTP server from **Settings**. It appears on the Emai
 - A skipped email is not a failure. The execution log says why it was skipped.
 - A failed email is not retried. The execution log says that it failed, and the Email page has the answer of the mail server.
 - In emails, `{{value}}` of a deal is an amount such as `1.234,56 €`.
-- These emails contain no unsubscribe link. Use [campaigns](./campaigns.md) for marketing.
+- **Emails to a contact or lead end with an unsubscribe link**, and carry the headers for the unsubscribe button of mail apps. It works [as in campaigns](./campaigns.md#unsubscribing): whoever uses it gets no more campaigns or automatic emails.
+- Replies to web forms and emails to a fixed address have no unsubscribe link.
+- The copy on the Email page leaves the link out, so that nobody unsubscribes the recipient by accident.
 
 #### Replies to web forms
 

@@ -53,6 +53,22 @@ export function replaceTextMergeTags(text: string, contact: MergeValues): string
 
 const UNSUBSCRIBE_TAG = '{{unsubscribeUrl}}'
 
+interface Sender {
+  organizationName: string
+  unsubscribeUrl: string
+}
+
+/** Says who sent the email and how to stop getting more, for both versions of the body. */
+export function unsubscribeFooter({ organizationName, unsubscribeUrl }: Sender): {
+  html: string
+  text: string
+} {
+  return {
+    html: `<p style="margin:32px 0 0;font:12px/1.5 sans-serif;color:#6b7280;text-align:center">You received this email from ${escapeHtml(organizationName)}. <a href="${escapeHtml(unsubscribeUrl)}" style="color:#6b7280">Unsubscribe</a></p>`,
+    text: `\n\n--\nYou received this email from ${organizationName}.\nUnsubscribe: ${unsubscribeUrl}\n`,
+  }
+}
+
 interface CampaignContent {
   subject: string
   htmlBody: string
@@ -66,7 +82,7 @@ interface CampaignContent {
 export function renderCampaign(
   campaign: CampaignContent,
   contact: MergeContact,
-  sender: { organizationName: string; unsubscribeUrl: string }
+  sender: Sender
 ): CampaignContent {
   const values: MergeValues = {
     firstName: contact.firstName,
@@ -76,20 +92,21 @@ export function renderCampaign(
     unsubscribeUrl: sender.unsubscribeUrl,
   }
 
+  const footer = unsubscribeFooter(sender)
+
   let htmlBody = replaceHtmlMergeTags(campaign.htmlBody, values)
   if (!campaign.htmlBody.includes(UNSUBSCRIBE_TAG)) {
-    const footer = `<p style="margin:32px 0 0;font:12px/1.5 sans-serif;color:#6b7280;text-align:center">You received this email from ${escapeHtml(sender.organizationName)}. <a href="${escapeHtml(sender.unsubscribeUrl)}" style="color:#6b7280">Unsubscribe</a></p>`
     // A function, because `$` has a special meaning in a replacement string
     htmlBody = /<\/body>/i.test(htmlBody)
-      ? htmlBody.replace(/<\/body>/i, (tag) => footer + tag)
-      : htmlBody + footer
+      ? htmlBody.replace(/<\/body>/i, (tag) => footer.html + tag)
+      : htmlBody + footer.html
   }
 
   let textBody: string | undefined
   if (campaign.textBody) {
     textBody = replaceTextMergeTags(campaign.textBody, values)
     if (!campaign.textBody.includes(UNSUBSCRIBE_TAG)) {
-      textBody += `\n\n--\nYou received this email from ${sender.organizationName}.\nUnsubscribe: ${sender.unsubscribeUrl}\n`
+      textBody += footer.text
     }
   }
 

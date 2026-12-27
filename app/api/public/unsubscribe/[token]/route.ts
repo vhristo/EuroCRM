@@ -38,7 +38,7 @@ export async function GET(_req: NextRequest, context: RouteContext): Promise<Nex
 
     return page(
       'Unsubscribe',
-      `<p>Stop receiving marketing emails from <strong>${escapeHtml(sender)}</strong>?</p>
+      `<p>Stop receiving marketing and automatic emails from <strong>${escapeHtml(sender)}</strong>?</p>
        <form method="post"><button type="submit">Unsubscribe</button></form>`
     )
   } catch (error: unknown) {
@@ -74,7 +74,7 @@ export async function POST(_req: NextRequest, context: RouteContext): Promise<Ne
   return donePage(sender)
 }
 
-/** Counts each recipient once. The campaign may have been deleted since. */
+/** Counts each recipient once. Finds nothing for automatic emails and deleted campaigns. */
 async function countUnsubscribe({ organizationId, recipientId }: UnsubscribeClaims) {
   const recipient = await CampaignRecipient.findOneAndUpdate(
     { _id: recipientId, organizationId, unsubscribedAt: null },
@@ -102,14 +102,14 @@ async function senderName({ organizationId }: UnsubscribeClaims): Promise<string
 function donePage(sender: string) {
   return page(
     'You are unsubscribed',
-    `<p>You will no longer receive marketing emails from <strong>${escapeHtml(sender)}</strong>.</p>`
+    `<p>You will no longer receive marketing or automatic emails from <strong>${escapeHtml(sender)}</strong>.</p>`
   )
 }
 
 function testPage() {
   return page(
     'Test link',
-    '<p>This link comes from a preview or test email, so it does not unsubscribe anyone. Real campaign emails contain a personal link.</p>'
+    '<p>This link comes from a preview or test email, so it does not unsubscribe anyone. Real emails contain a personal link.</p>'
   )
 }
 

@@ -15,7 +15,7 @@ export interface IContact {
   notes?: string
   ownerId: string
   customFields?: Record<string, unknown>
-  /** When the address unsubscribed from campaigns. Only on the single-contact endpoint. */
+  /** When the address unsubscribed from campaigns and automatic emails. Only on the single-contact endpoint. */
   unsubscribedAt?: string
   createdAt: string
   updatedAt: string

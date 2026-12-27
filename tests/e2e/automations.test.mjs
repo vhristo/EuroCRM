@@ -202,6 +202,71 @@ describe('someone who has unsubscribed', () => {
   })
 })
 
+describe('the unsubscribe link', () => {
+  const PATH = '/api/public/unsubscribe/'
+
+  test('is in emails to contacts and leads, and stops all later ones', async () => {
+    const { mail, company, automate, results } = await setUp({ contacts: 2 })
+    await db
+      .collection('organizations')
+      .updateOne({ _id: company.organizationId }, { $set: { name: 'A<b>$& Co' } })
+    const address = company.address(0)
+    const onLead = await automate('lead_created', { to: '{{email}}', body: 'Hello {{name}}' })
+    const onActivity = await automate('activity_completed', { to: '{{contact.email}}' })
+    await company.create('/api/leads', { name: 'Ann', email: address, source: 'other' })
+    await results(onLead)
+
+    const [message] = mail.messages
+    const link = message.find(PATH)
+    assert.ok(link, 'the link is there and does not go through the click tracker')
+    assert.ok(message.headers['list-unsubscribe'].endsWith(`${link}>`))
+    assert.equal(message.headers['list-unsubscribe-post'], 'List-Unsubscribe=One-Click')
+    assert.ok(message.content.includes('from A&lt;b&gt;$&amp; Co. '), 'the company name is escaped')
+    assert.match(message.content, /Unsubscribe: https?:\/\//, 'also in the text version')
+
+    const listed = await company.api('GET', '/api/email/messages')
+    assert.ok(!JSON.stringify(listed.body).includes(PATH), 'colleagues do not see it')
+    const stored = await db
+      .collection('emailmessages').findOne({ organizationId: company.organizationId })
+    assert.deepEqual([stored.htmlBody, stored.textBody], ['Hello Ann', 'Hello Ann'])
+
+    assert.match((await request(app, 'GET', link)).body, /<form method="post">/)
+    const used = await request(app, 'POST', link)
+    assert.equal(used.status, 200)
+    assert.match(used.body, /You are unsubscribed/)
+    mail.clear()
+
+    await company.create('/api/leads', { name: 'Ann', email: address, source: 'other' })
+    assert.match((await results(onLead, 2))[1].skipped, /unsubscribed/)
+    const contactId = String((await company.contact(address))._id)
+    const activity = await company.create('/api/activities', { type: 'call', subject: 'C', contactId })
+    await company.api('PUT', `/api/activities/${activity.id ?? activity._id}/done`)
+    assert.match((await results(onActivity))[0].skipped, /unsubscribed/)
+    const campaign = await company.createCampaign()
+    await campaign.sendAndFinish()
+    assert.deepEqual(mail.recipients(), [company.address(1)], 'campaigns skip the address too')
+    assert.equal((await campaign.get()).stats.unsubscribed, 0)
+  })
+
+  test('is not in replies to a form or emails to a fixed address', async () => {
+    const { mail, company, automate, submit, results } = await setUp()
+    const reply = await automate('form_submitted', { to: '{{email}}' })
+    const notice = await automate('form_submitted', { to: COLLEAGUE })
+    const onLead = await automate('lead_created', { to: COLLEAGUE })
+    await submit({ name: 'A', email: VISITOR })
+    await results(reply)
+    await results(notice)
+    await company.create('/api/leads', { name: 'B', email: 'b@person.example', source: 'other' })
+    await results(onLead)
+
+    assert.ok(mail.messages.length >= 3)
+    for (const { headers, content } of mail.messages) {
+      assert.equal(headers['list-unsubscribe'], undefined)
+      assert.ok(!/unsubscribe/i.test(content))
+    }
+  })
+})
+
 describe('emails about deals and activities', () => {
   test('reach the contact, with the amount as money', async () => {
     const { mail, company, automate, results } = await setUp({ contacts: 1 })

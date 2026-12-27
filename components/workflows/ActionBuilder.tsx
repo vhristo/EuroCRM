@@ -190,7 +190,7 @@ export default function ActionBuilder({ actions, onChange, errors }: ActionBuild
                   label="Body (supports {{field}} placeholders)"
                   value={getConfigValue(action, 'body')}
                   onChange={(e) => handleConfigChange(index, 'body', e.target.value)}
-                  helperText="Plain text. Contacts who have unsubscribed are skipped, except when this answers a form they have just sent."
+                  helperText="Plain text. Contacts and leads get an unsubscribe link below it, and those who have unsubscribed are skipped. Neither applies to the answer to a form they have just sent."
                 />
               </Box>
             )}

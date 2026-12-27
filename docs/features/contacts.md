@@ -114,7 +114,7 @@ The contact detail page (`/contacts/:id`) shows:
 | GET | `/api/contacts/:id` | Get a single contact |
 | PUT | `/api/contacts/:id` | Update a contact |
 | DELETE | `/api/contacts/:id` | Delete a contact |
-| PUT | `/api/contacts/:id/subscription` | Unsubscribe from or resubscribe to campaigns: `{ "subscribed": boolean }` |
+| PUT | `/api/contacts/:id/subscription` | Unsubscribe from or resubscribe to campaigns and automatic emails: `{ "subscribed": boolean }` |
 
 For external integrations, see the [REST API v1 reference](../api/rest-api.md).
 

@@ -9,6 +9,7 @@ export const TEST_UNSUBSCRIBE_TOKEN = 'test'
 
 export interface UnsubscribeClaims {
   organizationId: string
+  /** The campaign recipient, for the statistics. In an automatic email, the email itself. */
   recipientId: string
   emailHash: string
 }
