@@ -28,7 +28,7 @@ export function OwnerSelect({ value, onChange, disabled, size, helperText }: Own
       helperText={helperText}
       onChange={(e) => onChange(e.target.value)}
     >
-      {!isKnown && (
+      {value && !isKnown && (
         <MenuItem value={value} disabled>
           {isLoading ? 'Loading...' : 'Nobody in the team'}
         </MenuItem>

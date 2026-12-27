@@ -6,7 +6,7 @@ import http from 'node:http'
 import { after, before, describe, test } from 'node:test'
 import { startApp } from './support/app.mjs'
 import { login, openBrowser } from './support/browser.mjs'
-import { createCompany, request } from './support/company.mjs'
+import { addMember, createCompany, request } from './support/company.mjs'
 import { createDatabase, ObjectId } from './support/db.mjs'
 import { sleep, waitUntil } from './support/wait.mjs'
 
@@ -142,7 +142,7 @@ test('activities', async () => {
 
 test('changes made by an automation', async () => {
   const { company, expect, change, newDeal } = await setUp()
-  const other = new ObjectId()
+  const { userId: other } = await addMember({ app, db }, company, 'sales_rep')
   await company.create('/api/workflows', {
     name: 'W', trigger: 'deal_created',
     actions: [

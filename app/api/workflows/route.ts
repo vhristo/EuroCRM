@@ -4,6 +4,7 @@ import { requireAuth } from '@/lib/auth'
 import { hasPermission } from '@/lib/rbac'
 import Workflow from '@/models/Workflow'
 import { CreateWorkflowSchema } from '@/lib/validators/workflowSchema'
+import { areOwnersInTeam } from '@/lib/workflows/checkOwners'
 import { PAGINATION } from '@/utils/constants'
 
 function serializeWorkflow(w: Record<string, unknown>) {
@@ -76,6 +77,10 @@ export async function POST(req: NextRequest) {
   }
 
   await connectDB()
+
+  if (!(await areOwnersInTeam(parsed.data.actions, auth.organizationId))) {
+    return NextResponse.json({ error: 'The new owner is not in this company' }, { status: 400 })
+  }
 
   const workflow = await Workflow.create({
     ...parsed.data,

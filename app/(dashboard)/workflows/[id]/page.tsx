@@ -20,6 +20,7 @@ import {
 } from '@/store/api/workflowsApi'
 import type { CreateWorkflowInput } from '@/lib/validators/workflowSchema'
 import WorkflowForm from '@/components/workflows/WorkflowForm'
+import { getApiErrorMessage } from '@/utils/apiError'
 import { usePermission } from '@/hooks/usePermission'
 import ExecutionLog from '@/components/workflows/ExecutionLog'
 
@@ -38,8 +39,8 @@ export default function WorkflowDetailPage() {
     try {
       await updateWorkflow({ id, data: input }).unwrap()
       // Show brief feedback then stay on page
-    } catch {
-      setFormError('Failed to update workflow. Please try again.')
+    } catch (error: unknown) {
+      setFormError(getApiErrorMessage(error, 'Failed to update workflow. Please try again.'))
     }
   }
 

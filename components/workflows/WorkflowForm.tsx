@@ -89,11 +89,12 @@ export default function WorkflowForm({
     if (messages.length > 0) actionErrors[index] = messages.join('. ')
   })
 
+  // `sx` and not Tailwind, whose classes do nothing in a dialog (it is outside #__next)
   return (
     <Box
       component="form"
       onSubmit={handleSubmit(onSubmit)}
-      className="flex flex-col gap-5"
+      sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}
       noValidate
     >
       {error && (
@@ -104,8 +105,10 @@ export default function WorkflowForm({
       <Box
         component="fieldset"
         disabled={readOnly}
-        className="flex flex-col gap-5"
         sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 2.5,
           border: 0,
           p: 0,
           m: 0,
@@ -118,7 +121,7 @@ export default function WorkflowForm({
         }}
       >
         {/* Basic Info */}
-        <Box className="flex flex-col gap-3">
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           <TextField
             label="Workflow Name"
             fullWidth
@@ -209,7 +212,7 @@ export default function WorkflowForm({
       </Box>
 
       {!readOnly && (
-        <Box className="flex justify-end gap-2 pt-2">
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
           <Button
             type="submit"
             variant="contained"

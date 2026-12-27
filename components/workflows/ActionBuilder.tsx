@@ -15,6 +15,8 @@ import {
 } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
 import DeleteIcon from '@mui/icons-material/Delete'
+import { OwnerSelect } from '@/components/team/OwnerSelect'
+import { usePermission } from '@/hooks/usePermission'
 import type { IWorkflowAction, WorkflowActionType } from '@/types/workflow'
 
 const ACTION_TYPE_OPTIONS: { value: WorkflowActionType; label: string }[] = [
@@ -41,6 +43,8 @@ interface ActionBuilderProps {
 }
 
 export default function ActionBuilder({ actions, onChange, errors }: ActionBuilderProps) {
+  const canSeeTeam = usePermission('users:read')
+
   const handleAdd = () => {
     onChange([...actions, { type: 'create_activity', config: {} }])
   }
@@ -81,13 +85,13 @@ export default function ActionBuilder({ actions, onChange, errors }: ActionBuild
         </Typography>
       </Typography>
 
-      <Box className="flex flex-col gap-3 mb-3">
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 2 }}>
         {actions.map((action, index) => (
           <Box
             key={index}
             sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 2 }}
           >
-            <Box className="flex items-center justify-between mb-2">
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
               <Typography variant="caption" color="text.secondary">
                 Action {index + 1}
               </Typography>
@@ -129,7 +133,7 @@ export default function ActionBuilder({ actions, onChange, errors }: ActionBuild
 
             {/* Config fields per action type */}
             {action.type === 'create_activity' && (
-              <Box className="flex flex-col gap-2">
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <FormControl fullWidth size="small">
                   <InputLabel>Activity Type</InputLabel>
                   <Select
@@ -166,7 +170,7 @@ export default function ActionBuilder({ actions, onChange, errors }: ActionBuild
             )}
 
             {action.type === 'send_email' && (
-              <Box className="flex flex-col gap-2">
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <TextField
                   size="small"
                   fullWidth
@@ -196,7 +200,7 @@ export default function ActionBuilder({ actions, onChange, errors }: ActionBuild
             )}
 
             {action.type === 'update_field' && (
-              <Box className="flex gap-2">
+              <Box sx={{ display: 'flex', gap: 2 }}>
                 <TextField
                   size="small"
                   label="Field Name"
@@ -214,16 +218,18 @@ export default function ActionBuilder({ actions, onChange, errors }: ActionBuild
               </Box>
             )}
 
-            {action.type === 'assign_owner' && (
-              <TextField
-                size="small"
-                fullWidth
-                label="Owner ID"
-                value={getConfigValue(action, 'ownerId')}
-                onChange={(e) => handleConfigChange(index, 'ownerId', e.target.value)}
-                helperText="User ID to assign as owner"
-              />
-            )}
+            {action.type === 'assign_owner' &&
+              (canSeeTeam ? (
+                <OwnerSelect
+                  size="small"
+                  value={getConfigValue(action, 'ownerId')}
+                  onChange={(ownerId) => handleConfigChange(index, 'ownerId', ownerId)}
+                />
+              ) : (
+                <Typography variant="body2" color="text.secondary">
+                  Only managers and administrators can see who becomes the owner.
+                </Typography>
+              ))}
 
             {action.type === 'add_tag' && (
               <TextField
@@ -237,7 +243,7 @@ export default function ActionBuilder({ actions, onChange, errors }: ActionBuild
             )}
 
             {action.type === 'send_webhook' && (
-              <Box className="flex flex-col gap-2">
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <TextField
                   size="small"
                   fullWidth

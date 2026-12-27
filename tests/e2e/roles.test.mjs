@@ -402,7 +402,10 @@ test('the pages of a sales rep work and offer only what is allowed', async () =>
   })
   const workflow = await admin.create('/api/workflows', {
     name: 'Tag deals', trigger: 'deal_created', conditions: [], active: false,
-    actions: [{ type: 'add_tag', config: { tag: 'x' } }],
+    actions: [
+      { type: 'add_tag', config: { tag: 'x' } },
+      { type: 'assign_owner', config: { ownerId: String(rep.userId) } },
+    ],
   })
   const FORBIDDEN = ['New Workflow', 'Update Workflow', 'Add Condition', 'Add Action', 'Delete', 'delete contact', 'New Campaign', 'send campaign', 'delete campaign',
     'Send Campaign', 'Schedule', 'Preview with sample data', 'Edit campaign', 'New Form', 'Save Changes', 'Create Form']

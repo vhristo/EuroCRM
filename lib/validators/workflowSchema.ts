@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { toUpdateSchema } from './updateSchema'
+import { AssignOwnerSchema } from './teamSchema'
 import { isUpdatableOnAnyEntity } from '@/lib/workflows/updatableFields'
 
 const WorkflowConditionOperatorEnum = z.enum([
@@ -52,7 +53,9 @@ const WorkflowActionSchema = z
         ? checkUpdateField(action.config)
         : action.type === 'send_email'
           ? checkSendEmail(action.config)
-          : {}
+          : action.type === 'assign_owner'
+            ? checkAssignOwner(action.config)
+            : {}
     for (const [key, message] of Object.entries(problems)) {
       ctx.addIssue({ code: 'custom', path: ['config', key], message })
     }
@@ -67,6 +70,10 @@ function checkUpdateField({ field }: Record<string, unknown>): ConfigProblems {
       ? `Field "${String(field)}" cannot be updated by a workflow`
       : 'Field name is required',
   }
+}
+
+function checkAssignOwner(config: Record<string, unknown>): ConfigProblems {
+  return AssignOwnerSchema.safeParse(config).success ? {} : { ownerId: 'Choose the new owner' }
 }
 
 function checkSendEmail({ to, subject, body }: Record<string, unknown>): ConfigProblems {

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { after, before, describe, test } from 'node:test'
 import { startApp } from './support/app.mjs'
 import { login, openBrowser } from './support/browser.mjs'
-import { createCompany, request } from './support/company.mjs'
+import { addMember, createCompany, request } from './support/company.mjs'
 import { createDatabase, ObjectId } from './support/db.mjs'
 import { startMailServer } from './support/smtp.mjs'
 import { waitUntil } from './support/wait.mjs'
@@ -67,6 +67,9 @@ async function setUp({ withMail = true, ...options } = {}) {
       }),
   }
 }
+
+/** Labels and dialogs move for a moment, which looks wrong in a screenshot. */
+const settle = (page) => page.waitForTimeout(400)
 
 const unsubscribe = async (company, address) => {
   const { _id } = await company.contact(address)
@@ -375,6 +378,7 @@ test('in the browser: create an automatic reply and see its log', async (t) => {
   await page.getByLabel(/^Subject/).fill('Thanks {{name}}')
   await page.getByLabel(/^Body/).fill('We will call you.')
   await page.getByText(/is required/).waitFor({ state: 'detached' })
+  await settle(page)
   await browser.screenshot('automation-email')
   await page.getByRole('button', { name: 'Create Workflow' }).click()
 
@@ -393,4 +397,85 @@ test('in the browser: create an automatic reply and see its log', async (t) => {
   await page.getByText(/Skipped: This address already got this reply today/).waitFor()
   await browser.screenshot('automation-log')
   assert.deepEqual(browser.problems, [])
+})
+
+describe('assigning an owner', () => {
+  const assign = (ownerId) => ({
+    name: 'Assign', trigger: 'lead_created', conditions: [],
+    actions: [{ type: 'assign_owner', config: { ownerId } }],
+  })
+
+  test('works for members of the company only', async () => {
+    const { company, results } = await setUp({ withMail: false })
+    const stranger = await createCompany({ app, db })
+    const colleague = await addMember({ app, db }, company, 'sales_rep')
+    const colleagueId = String(colleague.userId)
+    for (const ownerId of [undefined, '', 'nobody', String(stranger.userId)]) {
+      const { status } = await company.api('POST', '/api/workflows', assign(ownerId))
+      assert.equal(status, 400, String(ownerId))
+    }
+    const workflow = await company.create('/api/workflows', assign(colleagueId))
+    const { actions } = assign(String(stranger.userId))
+    const path = `/api/workflows/${workflow.id}`
+    assert.equal((await company.api('PUT', path, { actions })).status, 400)
+    assert.equal((await company.api('PUT', path, { name: 'Renamed' })).status, 200)
+
+    const ownerOfNewLead = async (count) => {
+      const { id } = await company.create('/api/leads', { name: 'L', source: 'other' })
+      const run = (await results(workflow, count))[count - 1]
+      const lead = await db.collection('leads').findOne({ _id: new ObjectId(id) })
+      return [run.status, run.error, String(lead.ownerId)]
+    }
+    assert.deepEqual(await ownerOfNewLead(1), ['success', undefined, colleagueId])
+
+    await db.collection('memberships').deleteOne({
+      userId: colleague.userId, organizationId: company.organizationId,
+    })
+    assert.deepEqual(await ownerOfNewLead(2), [
+      'failure', 'The new owner is not in this company', String(company.userId),
+    ])
+  })
+
+  test('in the browser: choose a colleague from the list', async (t) => {
+    const { company } = await setUp({ withMail: false })
+    const colleague = await addMember({ app, db }, company, 'sales_rep')
+    await db.collection('users').updateOne(
+      { _id: colleague.userId }, { $set: { firstName: 'Rita', lastName: 'Rep' } }
+    )
+    const browser = await openBrowser()
+    t.after(browser.close)
+    const { page } = browser
+    await login(page, company)
+    await page.goto(`${app.url}/workflows`)
+    await page.getByRole('button', { name: /New Workflow/ }).first().click()
+    await page.getByLabel('Workflow Name').fill('Assign')
+    await page.getByRole('button', { name: 'Add Condition' }).click()
+    await page.getByRole('combobox').filter({ hasText: 'Equals' }).click()
+    await page.getByRole('option', { name: 'Is Set', exact: true }).click()
+    await page.getByRole('button', { name: 'Remove condition' }).click()
+    await page.getByRole('button', { name: 'Add Action' }).click()
+    await page.getByRole('combobox').filter({ hasText: 'Create Activity' }).click()
+    await page.getByRole('option', { name: 'Assign Owner' }).click()
+    await page.getByText('Choose the new owner').waitFor()
+    await page.getByRole('combobox', { name: 'Owner' }).click()
+    await page.getByRole('option', { name: 'Rita Rep' }).click()
+    await page.getByText('Choose the new owner').waitFor({ state: 'detached' })
+
+    // Tailwind classes do nothing in a dialog, which once left the fields without space
+    const boxes = await Promise.all(
+      ['Workflow Name', 'Description (optional)'].map((label) => page.getByLabel(label).boundingBox())
+    )
+    assert.ok(boxes[1].y - (boxes[0].y + boxes[0].height) >= 16, 'there is space between fields')
+    await settle(page)
+    await browser.screenshot('automation-owner')
+
+    await page.getByRole('button', { name: 'Create Workflow' }).click()
+    await page.getByRole('link', { name: 'Assign' }).click()
+    await page.getByRole('combobox', { name: 'Owner' }).filter({ hasText: 'Rita Rep' }).waitFor()
+    await settle(page)
+    await browser.screenshot('automation-owner-page')
+    const saved = await db.collection('workflows').findOne({ organizationId: company.organizationId })
+    assert.equal(saved.actions[0].config.ownerId, String(colleague.userId))
+    assert.deepEqual(browser.problems, [])
+  })
 })

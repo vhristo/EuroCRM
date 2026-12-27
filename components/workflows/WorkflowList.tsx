@@ -35,6 +35,7 @@ import {
 } from '@/store/api/workflowsApi'
 import type { IWorkflow } from '@/types/workflow'
 import type { CreateWorkflowInput } from '@/lib/validators/workflowSchema'
+import { getApiErrorMessage } from '@/utils/apiError'
 import WorkflowForm from './WorkflowForm'
 import ExecutionLog from './ExecutionLog'
 import { TRIGGER_OPTIONS } from './TriggerSelector'
@@ -62,8 +63,8 @@ export default function WorkflowList() {
     try {
       await createWorkflow(input).unwrap()
       setCreateOpen(false)
-    } catch {
-      setFormError('Failed to create workflow. Please try again.')
+    } catch (error: unknown) {
+      setFormError(getApiErrorMessage(error, 'Failed to create workflow. Please try again.'))
     }
   }
 
@@ -235,7 +236,8 @@ export default function WorkflowList() {
         fullWidth
       >
         <DialogTitle>New Workflow</DialogTitle>
-        <DialogContent sx={{ pt: 1 }}>
+        {/* The title would remove the padding, and cut off the first label */}
+        <DialogContent sx={{ pt: '8px !important' }}>
           <WorkflowForm
             onSubmit={handleCreate}
             isLoading={isCreating}
