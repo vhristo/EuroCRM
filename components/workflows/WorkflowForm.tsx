@@ -77,6 +77,13 @@ export default function WorkflowForm({
   const actions = watch('actions')
   const trigger = watch('trigger')
 
+  const conditionErrors = new Set(
+    conditions.flatMap((_, index) => {
+      const { field, value } = errors.conditions?.[index] ?? {}
+      return [field?.message, value?.message].filter((message) => message !== undefined)
+    })
+  )
+
   const actionErrors: Record<number, string> = {}
   actions.forEach((_, index) => {
     // react-hook-form types `config` errors as a record of unknown-valued keys
@@ -182,7 +189,7 @@ export default function WorkflowForm({
           <Typography variant="caption" color="error">
             {typeof errors.conditions === 'object' && 'message' in errors.conditions
               ? String(errors.conditions.message)
-              : 'Invalid conditions'}
+              : [...conditionErrors].join('. ') || 'Invalid conditions'}
           </Typography>
         )}
 

@@ -479,3 +479,68 @@ describe('assigning an owner', () => {
     assert.deepEqual(browser.problems, [])
   })
 })
+
+test('in the browser: a condition on the owner', async (t) => {
+  const { company, results } = await setUp({ withMail: false })
+  const colleague = await addMember({ app, db }, company, 'sales_rep')
+  await db.collection('users').updateOne(
+    { _id: colleague.userId }, { $set: { firstName: 'Rita', lastName: 'Rep' } }
+  )
+  const wrong = await company.api('POST', '/api/workflows', {
+    name: 'W', trigger: 'lead_created', actions: [{ type: 'add_tag', config: { tag: 'x' } }],
+    conditions: [{ field: 'ownerId', operator: 'equals', value: 'Rita' }],
+  })
+  assert.equal(wrong.status, 400)
+
+  const browser = await openBrowser()
+  t.after(browser.close)
+  const { page } = browser
+  await login(page, company)
+  const choose = async (name, option) => {
+    await page.getByRole('combobox', { name, exact: true }).click()
+    await page.getByRole('option', { name: option, exact: true }).click()
+  }
+  await page.goto(`${app.url}/workflows`)
+  await page.getByRole('button', { name: /New Workflow/ }).first().click()
+  await page.getByLabel('Workflow Name').fill('For Rita')
+  await page.getByLabel('Trigger Event').click()
+  await page.getByRole('option', { name: 'Lead Created' }).click()
+  await page.getByRole('button', { name: 'Add Condition' }).click()
+  await page.getByText('Field is required').waitFor()
+  await choose('Field', 'Stage')
+  await choose('Operator', 'Contains')
+  await page.getByLabel('Value', { exact: true }).fill('left over')
+  await choose('Field', 'Owner')
+  await page.getByText('Choose the owner to compare with').waitFor()
+  await page.getByRole('combobox', { name: 'Operator' }).click()
+  assert.deepEqual(await page.getByRole('option').allTextContents(), ['Equals', 'Not Equals'])
+  await page.getByRole('option', { name: 'Equals', exact: true }).click()
+  await choose('Owner', 'Rita Rep')
+  await page.getByText('Choose the owner to compare with').waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: 'Add Action' }).click()
+  await page.getByRole('combobox').filter({ hasText: 'Create Activity' }).click()
+  await page.getByRole('option', { name: 'Add Tag' }).click()
+  await page.getByLabel('Tag', { exact: true }).fill('rita')
+  await settle(page)
+  await browser.screenshot('automation-condition')
+  await page.getByRole('button', { name: 'Create Workflow' }).click()
+  await page.getByRole('link', { name: 'For Rita' }).click()
+  await page.getByRole('combobox', { name: 'Owner' }).filter({ hasText: 'Rita Rep' }).waitFor()
+  assert.deepEqual(browser.problems, [])
+
+  const [saved] = await db
+    .collection('workflows').find({ organizationId: company.organizationId }).toArray()
+  assert.partialDeepStrictEqual(saved.conditions, [
+    { field: 'ownerId', operator: 'equals', value: String(colleague.userId) },
+  ])
+  const opposite = await company.create('/api/workflows', {
+    name: 'Others', trigger: 'lead_created', actions: [{ type: 'add_tag', config: { tag: 'other' } }],
+    conditions: [{ field: 'ownerId', operator: 'not_equals', value: String(colleague.userId) }],
+  })
+  const lead = { name: 'L', source: 'other' }
+  const byAdmin = await company.create('/api/leads', lead)
+  const byColleague = await colleague.create('/api/leads', lead)
+  const [forRita] = await results({ id: String(saved._id) })
+  const [forOthers] = await results(opposite)
+  assert.deepEqual([forRita.entityId, forOthers.entityId], [byColleague.id, byAdmin.id])
+})

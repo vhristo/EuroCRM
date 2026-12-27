@@ -14,6 +14,8 @@ import {
 } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
 import DeleteIcon from '@mui/icons-material/Delete'
+import { OwnerSelect } from '@/components/team/OwnerSelect'
+import { usePermission } from '@/hooks/usePermission'
 import type { IWorkflowCondition, WorkflowConditionOperator } from '@/types/workflow'
 
 const OPERATOR_OPTIONS: { value: WorkflowConditionOperator; label: string }[] = [
@@ -28,6 +30,9 @@ const OPERATOR_OPTIONS: { value: WorkflowConditionOperator; label: string }[] = 
 
 const NO_VALUE_OPERATORS: WorkflowConditionOperator[] = ['is_set', 'is_not_set']
 
+/** Comparing people by size or by part of their id makes no sense. */
+const OWNER_OPERATORS: WorkflowConditionOperator[] = ['equals', 'not_equals']
+
 const COMMON_FIELDS = [
   { value: 'stage', label: 'Stage' },
   { value: 'previousStage', label: 'Previous Stage' },
@@ -36,7 +41,7 @@ const COMMON_FIELDS = [
   { value: 'source', label: 'Lead Source' },
   { value: 'form.name', label: 'Web Form Name' },
   { value: 'type', label: 'Activity Type' },
-  { value: 'ownerId', label: 'Owner ID' },
+  { value: 'ownerId', label: 'Owner' },
   { value: 'tags', label: 'Tags' },
 ]
 
@@ -46,6 +51,8 @@ interface ConditionBuilderProps {
 }
 
 export default function ConditionBuilder({ conditions, onChange }: ConditionBuilderProps) {
+  const canSeeTeam = usePermission('users:read')
+
   const handleAdd = () => {
     onChange([
       ...conditions,
@@ -58,7 +65,15 @@ export default function ConditionBuilder({ conditions, onChange }: ConditionBuil
   }
 
   const handleFieldChange = (index: number, field: string) => {
-    const updated = conditions.map((c, i) => (i === index ? { ...c, field } : c))
+    const updated = conditions.map((c, i): IWorkflowCondition => {
+      if (i !== index || c.field === field) return c
+      // An owner is chosen from a list, so its value means nothing for other fields
+      if (field === 'ownerId') {
+        const operator = OWNER_OPERATORS.includes(c.operator) ? c.operator : 'equals'
+        return { field, operator, value: '' }
+      }
+      return c.field === 'ownerId' ? { ...c, field, value: '' } : { ...c, field }
+    })
     onChange(updated)
   }
 
@@ -97,6 +112,7 @@ export default function ConditionBuilder({ conditions, onChange }: ConditionBuil
               <Select
                 value={condition.field}
                 label="Field"
+                SelectDisplayProps={{ 'aria-label': 'Field' }}
                 onChange={(e: SelectChangeEvent) =>
                   handleFieldChange(index, e.target.value)
                 }
@@ -115,11 +131,18 @@ export default function ConditionBuilder({ conditions, onChange }: ConditionBuil
               <Select
                 value={condition.operator}
                 label="Operator"
+                SelectDisplayProps={{ 'aria-label': 'Operator' }}
                 onChange={(e: SelectChangeEvent) =>
                   handleOperatorChange(index, e.target.value as WorkflowConditionOperator)
                 }
               >
-                {OPERATOR_OPTIONS.map((op) => (
+                {OPERATOR_OPTIONS.filter(
+                  ({ value }) =>
+                    condition.field !== 'ownerId' ||
+                    OWNER_OPERATORS.includes(value) ||
+                    // Saved before the list was limited
+                    value === condition.operator
+                ).map((op) => (
                   <MenuItem key={op.value} value={op.value}>
                     {op.label}
                   </MenuItem>
@@ -129,13 +152,27 @@ export default function ConditionBuilder({ conditions, onChange }: ConditionBuil
 
             {/* Value (hidden for is_set / is_not_set) */}
             {!NO_VALUE_OPERATORS.includes(condition.operator) && (
-              <TextField
-                size="small"
-                label="Value"
-                value={condition.value ?? ''}
-                onChange={(e) => handleValueChange(index, e.target.value)}
-                sx={{ minWidth: 140, flex: 1 }}
-              />
+              <Box sx={{ minWidth: 140, flex: 1 }}>
+                {condition.field !== 'ownerId' ? (
+                  <TextField
+                    size="small"
+                    fullWidth
+                    label="Value"
+                    value={condition.value ?? ''}
+                    onChange={(e) => handleValueChange(index, e.target.value)}
+                  />
+                ) : canSeeTeam ? (
+                  <OwnerSelect
+                    size="small"
+                    value={String(condition.value ?? '')}
+                    onChange={(ownerId) => handleValueChange(index, ownerId)}
+                  />
+                ) : (
+                  <Typography variant="body2" color="text.secondary">
+                    Only managers and administrators can see who.
+                  </Typography>
+                )}
+              </Box>
             )}
 
             <IconButton
