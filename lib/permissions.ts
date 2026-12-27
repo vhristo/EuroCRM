@@ -1,5 +1,14 @@
 /** What each role may do. Free of server code, so the interface can use it too. */
 
+export const ROLES = ['admin', 'manager', 'sales_rep'] as const
+export type Role = (typeof ROLES)[number]
+
+export const ROLE_LABELS: Record<Role, string> = {
+  admin: 'Admin',
+  manager: 'Manager',
+  sales_rep: 'Sales rep',
+}
+
 export type Permission =
   | 'contacts:read'
   | 'contacts:write'
