@@ -4,6 +4,7 @@ import { requireAuth, unauthorizedResponse } from '@/lib/auth'
 import { applyOwnerFilter } from '@/lib/rbac'
 import { ConvertLeadSchema } from '@/lib/validators/leadSchema'
 import Lead from '@/models/Lead'
+import Membership from '@/models/Membership'
 import Contact from '@/models/Contact'
 import Deal from '@/models/Deal'
 import { evaluateWorkflows } from '@/lib/workflows/engine'
@@ -42,6 +43,13 @@ export async function POST(req: NextRequest, context: RouteContext) {
     )
   }
 
+  // A manager may convert the lead of a sales rep, who has to see the result
+  const ownerInTeam = await Membership.exists({
+    userId: lead.ownerId,
+    organizationId: auth.organizationId,
+  })
+  const ownerId = ownerInTeam ? lead.ownerId : auth.userId
+
   const nameParts = lead.name.trim().split(/\s+/)
   const firstName = nameParts[0]
   const lastName = nameParts.slice(1).join(' ') || firstName
@@ -56,7 +64,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
     currency: parsed.data.currency,
     // The marker comes last: a contact with more tags than allowed could not be edited
     tags: [...new Set([...lead.tags, 'converted-lead'])].slice(0, MAX_CONTACT_TAGS),
-    ownerId: auth.userId,
+    ownerId,
   })
 
   const deal = await Deal.create({
@@ -70,7 +78,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
     status: 'open',
     probability: 10,
     stageEnteredAt: new Date(),
-    ownerId: auth.userId,
+    ownerId,
   })
 
   const updatedLead = await Lead.findOneAndUpdate(

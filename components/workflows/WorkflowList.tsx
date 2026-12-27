@@ -39,12 +39,15 @@ import WorkflowForm from './WorkflowForm'
 import ExecutionLog from './ExecutionLog'
 import { TRIGGER_OPTIONS } from './TriggerSelector'
 import Link from 'next/link'
+import VisibilityIcon from '@mui/icons-material/Visibility'
+import { usePermission } from '@/hooks/usePermission'
 
 const TRIGGER_LABEL: Record<string, string> = Object.fromEntries(
   TRIGGER_OPTIONS.map((o) => [o.value, o.label])
 )
 
 export default function WorkflowList() {
+  const canWrite = usePermission('workflows:write')
   const [createOpen, setCreateOpen] = useState(false)
   const [executionWorkflowId, setExecutionWorkflowId] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | undefined>()
@@ -101,19 +104,23 @@ export default function WorkflowList() {
         <Typography variant="h6">
           {workflows.length} workflow{workflows.length !== 1 ? 's' : ''}
         </Typography>
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => setCreateOpen(true)}
-        >
-          New Workflow
-        </Button>
+        {canWrite && (
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => setCreateOpen(true)}
+          >
+            New Workflow
+          </Button>
+        )}
       </Box>
 
       {workflows.length === 0 ? (
         <Paper variant="outlined" className="p-8 text-center">
           <Typography color="text.secondary">
-            No workflows yet. Create one to automate your CRM actions.
+            {canWrite
+              ? 'No workflows yet. Create one to automate your CRM actions.'
+              : 'No workflows yet.'}
           </Typography>
         </Paper>
       ) : (
@@ -176,6 +183,7 @@ export default function WorkflowList() {
                   <TableCell align="center">
                     <Switch
                       checked={workflow.active}
+                      disabled={!canWrite}
                       onChange={() => handleToggle(workflow.id)}
                       size="small"
                       color="success"
@@ -191,24 +199,26 @@ export default function WorkflowList() {
                         <HistoryIcon fontSize="small" />
                       </IconButton>
                     </Tooltip>
-                    <Tooltip title="Edit">
+                    <Tooltip title={canWrite ? 'Edit' : 'View'}>
                       <IconButton
                         size="small"
                         component={Link}
                         href={`/workflows/${workflow.id}`}
                       >
-                        <EditIcon fontSize="small" />
+                        {canWrite ? <EditIcon fontSize="small" /> : <VisibilityIcon fontSize="small" />}
                       </IconButton>
                     </Tooltip>
-                    <Tooltip title="Delete">
-                      <IconButton
-                        size="small"
-                        color="error"
-                        onClick={() => handleDelete(workflow)}
-                      >
-                        <DeleteIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
+                    {canWrite && (
+                      <Tooltip title="Delete">
+                        <IconButton
+                          size="small"
+                          color="error"
+                          onClick={() => handleDelete(workflow)}
+                        >
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}

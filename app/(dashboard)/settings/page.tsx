@@ -20,7 +20,6 @@ import PageHeader from '@/components/layout/PageHeader'
 import CompanyManager from '@/components/organizations/CompanyManager'
 import TeamManager from '@/components/team/TeamManager'
 import { useAuth } from '@/hooks/useAuth'
-import { usePermission } from '@/hooks/usePermission'
 import { useAppDispatch } from '@/store/hooks'
 import { setCredentials } from '@/store/slices/authSlice'
 import { addNotification } from '@/store/slices/uiSlice'
@@ -70,7 +69,7 @@ const ADMIN_TABS: TabKey[] = [
 // Everyone can see the companies they belong to and edit their own profile —
 // those are account-level, not organization-level.
 const MEMBER_TABS: TabKey[] = ['companies', 'profile']
-const MANAGER_TABS: TabKey[] = [...MEMBER_TABS, 'team']
+const MANAGER_TABS: TabKey[] = [...MEMBER_TABS, 'team', 'pipelines']
 
 function TabPanel({
   children,
@@ -88,8 +87,8 @@ export default function SettingsPage() {
   const { user, accessToken } = useAuth()
   const dispatch = useAppDispatch()
   const isAdmin = user?.role === 'admin'
-  const canSeeTeam = usePermission('users:read')
-  const tabs = isAdmin ? ADMIN_TABS : canSeeTeam ? MANAGER_TABS : MEMBER_TABS
+  const isManager = user?.role === 'manager'
+  const tabs = isAdmin ? ADMIN_TABS : isManager ? MANAGER_TABS : MEMBER_TABS
   const [activeTab, setActiveTab] = useState<TabKey>('companies')
   const activeIndex = Math.max(0, tabs.indexOf(activeTab))
 
@@ -174,7 +173,7 @@ export default function SettingsPage() {
       {!isAdmin && (
         <Alert severity="info" sx={{ mt: 2 }}>
           You are a {user?.role?.replace('_', ' ')} in this company. Only
-          administrators can change its settings.
+          administrators can change {isManager ? 'its other settings' : 'its settings'}.
         </Alert>
       )}
 

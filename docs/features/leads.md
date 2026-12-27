@@ -127,7 +127,8 @@ All fields are optional (partial update).
 
 - Sales reps see only their own leads.
 - Managers and admins see all leads in the organization.
-- Converting a lead requires `leads:write` permission.
+- Converting a lead requires `leads:write` permission. The new contact and deal belong to the owner of the lead, whoever converts it.
+- Managers and admins can hand a lead to a colleague: open it and choose another **Owner** (`PUT /api/leads/:id/owner`). Leads from web forms start with an admin.
 
 ---
 

@@ -79,7 +79,7 @@ A contact can have up to 20 tags, each up to 50 characters.
 Every contact must have an `ownerId` pointing to a user in the same organization. The owner is the sales rep responsible for the contact.
 
 - Sales reps can only view and edit their own contacts.
-- Managers and admins can view, edit, and reassign contacts belonging to any user in the organization.
+- Managers and admins can view, edit, and reassign contacts belonging to any user in the organization, with the **Owner** field on the contact page or `PUT /api/contacts/:id/owner`.
 - The `assign_owner` workflow action can automatically reassign contacts.
 
 ---

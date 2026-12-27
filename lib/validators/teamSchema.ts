@@ -14,6 +14,8 @@ export const UpdateMemberSchema = z.object({ role: z.enum(ROLES) })
 /** `transferTo` receives the contacts, deals, leads and activities of the removed member. */
 export const RemoveMemberSchema = z.object({ transferTo: objectId })
 
+export const AssignOwnerSchema = z.object({ ownerId: objectId })
+
 export const NewAccountSchema = RegisterSchema.pick({
   firstName: true,
   lastName: true,

@@ -22,6 +22,7 @@ export type Permission =
   | 'activities:read'
   | 'activities:write'
   | 'activities:delete'
+  | 'records:assign'
   | 'reports:read'
   | 'pipeline:read'
   | 'pipeline:write'
@@ -48,6 +49,7 @@ const rolePermissions: Record<string, Permission[]> = {
     'deals:read', 'deals:write', 'deals:delete',
     'leads:read', 'leads:write', 'leads:delete',
     'activities:read', 'activities:write', 'activities:delete',
+    'records:assign',
     'reports:read',
     'pipeline:read', 'pipeline:write',
     'settings:read', 'settings:write',
@@ -64,6 +66,7 @@ const rolePermissions: Record<string, Permission[]> = {
     'deals:read', 'deals:write', 'deals:delete',
     'leads:read', 'leads:write', 'leads:delete',
     'activities:read', 'activities:write', 'activities:delete',
+    'records:assign',
     'reports:read',
     'pipeline:read', 'pipeline:write',
     'settings:read',

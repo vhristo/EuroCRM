@@ -10,6 +10,8 @@ interface ListResponse<T> {
   limit: number
 }
 
+export type OwnedRecords = 'contacts' | 'deals' | 'leads'
+
 const RECORD_LISTS = (['Contact', 'Deal', 'Lead', 'Activity', 'Report'] as const).map((type) => ({ type }))
 
 export const teamApi = baseApi.injectEndpoints({
@@ -37,6 +39,18 @@ export const teamApi = baseApi.injectEndpoints({
       invalidatesTags: ['Member', ...RECORD_LISTS],
     }),
 
+    assignOwner: builder.mutation<
+      { success: true },
+      { records: OwnedRecords; id: string; ownerId: string }
+    >({
+      query: ({ records, id, ownerId }) => ({
+        url: `/${records}/${id}/owner`,
+        method: 'PUT',
+        body: { ownerId },
+      }),
+      invalidatesTags: RECORD_LISTS,
+    }),
+
     getInvitations: builder.query<ListResponse<IInvitation>, void>({
       query: () => '/settings/invitations',
       providesTags: ['Invitation'],
@@ -59,6 +73,7 @@ export const {
   useGetMembersQuery,
   useUpdateMemberRoleMutation,
   useRemoveMemberMutation,
+  useAssignOwnerMutation,
   useGetInvitationsQuery,
   useInviteMutation,
   useWithdrawInvitationMutation,
