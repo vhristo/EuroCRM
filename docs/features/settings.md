@@ -35,6 +35,16 @@ All authenticated users can view and update their own profile:
 
 ---
 
+## Team
+
+**Routes:** `GET /api/settings/members`, `PUT/DELETE /api/settings/members/:userId`, `GET/POST /api/settings/invitations`, `DELETE /api/settings/invitations/:id`
+
+**Required role:** admin (write), admin/manager (read)
+
+Invite colleagues with a role, change roles and remove people. See [Inviting colleagues](../auth.md#inviting-colleagues).
+
+---
+
 ## Password Change
 
 Included in the profile update endpoint. Send the current password and a new password in the request body. Passwords must be 8–128 characters.

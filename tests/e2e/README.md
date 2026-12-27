@@ -42,6 +42,7 @@ attached as an artifact.
 | `gdpr` | The export is complete, and nothing personal is left after an erasure |
 | `records` | Updates, custom fields, workflows, web forms, access without a login |
 | `roles` | What sales reps, managers and admins can see and change, and the reports of a sales rep |
+| `team` | Invitations, joining with a new or an existing account, changing roles, removing people |
 | `sessions` | A password change signs out every other session |
 | `pages` | Every page opens without errors; the pipeline board, forms and previews |
 

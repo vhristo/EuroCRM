@@ -9,7 +9,8 @@ export interface SendEmailOptions {
   subject: string
   htmlBody: string
   textBody?: string
-  trackingId: string
+  /** Without it, opens and clicks are not tracked and links stay as they are. */
+  trackingId?: string
   /** Adds the headers behind the unsubscribe button of Gmail, Apple Mail etc. */
   unsubscribeUrl?: string
   /** Marks an automatic email, so that out-of-office replies do not answer it. */
@@ -78,7 +79,10 @@ export async function sendEmail(
   // An object, not `Name <address>`: nodemailer refuses a string whose name
   // contains characters such as commas.
   const from = { name: config.fromName, address: config.fromEmail }
-  const html = injectTrackingPixel(rewriteLinks(options.htmlBody, options.trackingId), options.trackingId)
+  const { htmlBody, trackingId } = options
+  const html = trackingId
+    ? injectTrackingPixel(rewriteLinks(htmlBody, trackingId), trackingId)
+    : htmlBody
 
   const isReusable = 'isIdle' in transporter
   contentStreams.delete(transporter)

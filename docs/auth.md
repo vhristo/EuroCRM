@@ -136,8 +136,8 @@ served the previous one's cached records.
 
 A user's organizations live in the `Membership` collection — one document per
 (user, organization) pair, carrying the role held in that organization. A
-membership document exists if and only if the user is an active member; there is
-no pending or invited state.
+membership document exists if and only if the user is an active member. Open
+invitations are kept apart, in the `Invitation` collection.
 
 ```
 POST /api/organizations    create a company and switch into it
@@ -161,6 +161,36 @@ keys are endpoint plus arguments with no identity component, so without the
 reset the new session is served the previous organization's rows until each
 query refetches. `hooks/useOrganizationSwitch.ts` is the single place this is
 done; route every switch through it.
+
+### Inviting colleagues
+
+Admins manage the team under Settings → Team. Managers can look at it.
+
+```
+GET    /api/settings/members                       the team
+PUT    /api/settings/members/:userId               change a role: { role }
+DELETE /api/settings/members/:userId?transferTo=   remove, and hand over the records
+GET    /api/settings/invitations                   open invitations
+POST   /api/settings/invitations                   invite: { email, role }
+DELETE /api/settings/invitations/:id               withdraw
+GET    /api/public/invitations/:token              what the invitation page shows
+POST   /api/public/invitations/:token              accept
+```
+
+- `POST /api/settings/invitations` returns `{ invitation, link, emailed }`. The link
+  goes out through the company's own mail server. Without one, or if it refuses the
+  email, `emailed` is `false` and the admin passes the link on.
+- A link works once, for 7 days. Only a hash of its token is stored, so it cannot be
+  shown again. Inviting the same address again makes a new link and ends the old one.
+- Whoever has the link can join. Somebody new sets a name and a password. If the
+  address already has an account, its password is needed.
+- The email address is not verified beyond that, as at registration: an admin who
+  passes a link to somebody else lets them create the account for that address.
+- Admins cannot change or remove their own membership, so a company keeps an admin.
+- These routes read the caller's role from the database, not from the token. Otherwise
+  an admin who was just removed could invite themselves again.
+- Removing a member needs `transferTo`: the member who takes over the contacts,
+  deals, leads and activities. API keys and automations they created keep working.
 
 ### When a membership is revoked
 
