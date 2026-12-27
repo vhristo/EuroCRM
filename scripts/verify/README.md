@@ -11,6 +11,7 @@ revocation) only means anything against a real database.
 |---|---|
 | `pnpm verify` | 70 assertions over the HTTP API |
 | `pnpm verify:ui` | 18 assertions through a real browser |
+| `pnpm verify:docker` | The production images and `docker-compose.yml`, see [below](#the-docker-setup) |
 
 ## Running them
 
@@ -53,6 +54,17 @@ pnpm verify:ui
 
 It writes a screenshot per step to `/tmp/uishots` (override with `SHOTS`), and
 leaves its account behind — it has no database access to clean up with.
+
+## The Docker setup
+
+`pnpm verify:docker` needs only Docker, and the free ports 80, 443 and 3000. It
+builds the production images, starts them with HTTPS for `localhost`, creates an
+account through Caddy, replaces the containers and checks that the data is still
+there. Everything it creates is removed at the end, except Docker's build cache.
+
+It has its own database and secrets, and stops with an error if a real
+installation is running on the same machine. It does not cover certificates from
+Let's Encrypt, which need a public domain, or `docker-compose.dev.yml`.
 
 ## Two traps
 

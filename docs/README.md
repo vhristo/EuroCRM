@@ -117,6 +117,7 @@ pnpm type-check   # TypeScript type check
 pnpm test:e2e     # End-to-end tests of the production build (see tests/e2e)
 pnpm verify       # Integration checks against a running app (see scripts/verify)
 pnpm verify:ui    # Browser checks for the company switcher
+pnpm verify:docker # Builds and checks the production Docker setup
 ```
 
 ---
