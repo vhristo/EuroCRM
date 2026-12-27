@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/db'
 import { requireAuth, unauthorizedResponse } from '@/lib/auth'
+import { applyOwnerFilter } from '@/lib/rbac'
 import Deal from '@/models/Deal'
 import mongoose from 'mongoose'
 
@@ -11,10 +12,10 @@ export async function GET(req: NextRequest) {
   await connectDB()
 
   const pipelineId = req.nextUrl.searchParams.get('pipelineId')
-  const matchStage: Record<string, unknown> = {
-    organizationId: new mongoose.Types.ObjectId(auth.organizationId),
-    status: 'open',
-  }
+  const matchStage = applyOwnerFilter(
+    { organizationId: new mongoose.Types.ObjectId(auth.organizationId), status: 'open' },
+    auth
+  )
   if (pipelineId) {
     matchStage.pipelineId = new mongoose.Types.ObjectId(pipelineId)
   }

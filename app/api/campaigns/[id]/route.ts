@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
+import { requirePermission } from '@/lib/rbac'
 import { connectDB } from '@/lib/db'
 import { UpdateCampaignSchema } from '@/lib/validators/campaignSchema'
 import Campaign from '@/models/Campaign'
@@ -23,6 +24,8 @@ function serializeCampaign(doc: Record<string, unknown>): Record<string, unknown
 export async function GET(req: NextRequest, context: RouteContext) {
   const auth = await requireAuth(req)
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = requirePermission(auth, 'campaigns:read')
+  if (denied) return denied
 
   const { id } = await context.params
 
@@ -48,6 +51,8 @@ export async function GET(req: NextRequest, context: RouteContext) {
 export async function PUT(req: NextRequest, context: RouteContext) {
   const auth = await requireAuth(req)
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = requirePermission(auth, 'campaigns:write')
+  if (denied) return denied
 
   const body: unknown = await req.json()
   const parsed = UpdateCampaignSchema.safeParse(body)
@@ -97,6 +102,8 @@ export async function PUT(req: NextRequest, context: RouteContext) {
 export async function DELETE(req: NextRequest, context: RouteContext) {
   const auth = await requireAuth(req)
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = requirePermission(auth, 'campaigns:write')
+  if (denied) return denied
 
   const { id } = await context.params
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
+import { requirePermission } from '@/lib/rbac'
 import { connectDB } from '@/lib/db'
 import Campaign from '@/models/Campaign'
 import Contact from '@/models/Contact'
@@ -12,6 +13,9 @@ type RouteContext = { params: Promise<{ id: string }> }
 export async function POST(req: NextRequest, context: RouteContext) {
   const auth = await requireAuth(req)
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  // Shows contacts of the whole company, so reading campaigns is not enough
+  const denied = requirePermission(auth, 'campaigns:write')
+  if (denied) return denied
 
   const { id } = await context.params
 

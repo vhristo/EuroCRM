@@ -24,6 +24,7 @@ import type { IWebForm } from '@/types/webForm'
 import WebFormBuilder from '@/components/web-forms/WebFormBuilder'
 import WebFormPreview from '@/components/web-forms/WebFormPreview'
 import EmbedCodeDialog from '@/components/web-forms/EmbedCodeDialog'
+import { usePermission } from '@/hooks/usePermission'
 
 const DEFAULT_FORM: Partial<IWebForm> = {
   name: '',
@@ -42,6 +43,7 @@ export default function WebFormEditorPage() {
   const params = useParams<{ id: string }>()
   const router = useRouter()
   const isNew = params.id === 'new'
+  const canWrite = usePermission('web_forms:write')
 
   const [form, setForm] = useState<Partial<IWebForm>>(DEFAULT_FORM)
   const [embedOpen, setEmbedOpen] = useState(false)
@@ -130,7 +132,7 @@ export default function WebFormEditorPage() {
           )}
         </div>
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-          {!isNew && (
+          {canWrite && !isNew && (
             <FormControlLabel
               control={
                 <Switch
@@ -167,20 +169,25 @@ export default function WebFormEditorPage() {
           >
             Back
           </Button>
-          <Button
-            variant="contained"
-            size="small"
-            startIcon={
-              isSaving ? <CircularProgress size={16} color="inherit" /> : <SaveIcon />
-            }
-            onClick={handleSave}
-            disabled={isSaving}
-          >
-            {isNew ? 'Create Form' : 'Save Changes'}
-          </Button>
+          {canWrite && (
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={
+                isSaving ? <CircularProgress size={16} color="inherit" /> : <SaveIcon />
+              }
+              onClick={handleSave}
+              disabled={isSaving}
+            >
+              {isNew ? 'Create Form' : 'Save Changes'}
+            </Button>
+          )}
         </Stack>
       </div>
 
+      {!canWrite && (
+        <Alert severity="info">Only managers and administrators can create or change web forms.</Alert>
+      )}
       {saveError && (
         <Alert severity="error" onClose={() => setSaveError(null)}>
           {saveError}
@@ -203,12 +210,14 @@ export default function WebFormEditorPage() {
         }}
       >
         {/* Builder */}
-        <Box>
-          <Typography variant="subtitle2" color="text.secondary" mb={1} letterSpacing={0.5}>
-            BUILDER
-          </Typography>
-          <WebFormBuilder value={form} onChange={setForm} />
-        </Box>
+        {canWrite && (
+          <Box>
+            <Typography variant="subtitle2" color="text.secondary" mb={1} letterSpacing={0.5}>
+              BUILDER
+            </Typography>
+            <WebFormBuilder value={form} onChange={setForm} />
+          </Box>
+        )}
 
         {/* Preview */}
         <Box sx={{ position: { lg: 'sticky' }, top: { lg: 16 } }}>

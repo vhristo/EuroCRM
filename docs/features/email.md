@@ -161,6 +161,12 @@ This calls Nodemailer's `transporter.verify()` against the stored SMTP configura
 
 ---
 
+## RBAC Notes
+
+Sales reps see only the emails they sent themselves. Managers and admins see all emails of the organization, including those sent by automations.
+
+---
+
 ## API Routes (Internal)
 
 | Method | Path | Description |

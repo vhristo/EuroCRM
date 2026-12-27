@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth, unauthorizedResponse } from '@/lib/auth'
+import { requirePermission } from '@/lib/rbac'
 import { NO_EMAIL_CONFIG } from '@/lib/campaigns/start'
 import { connectDB } from '@/lib/db'
 import { ScheduleCampaignSchema } from '@/lib/validators/campaignSchema'
@@ -15,6 +16,8 @@ type RouteContext = { params: Promise<{ id: string }> }
 export async function POST(req: NextRequest, context: RouteContext) {
   const auth = await requireAuth(req)
   if (!auth) return unauthorizedResponse()
+  const denied = requirePermission(auth, 'campaigns:write')
+  if (denied) return denied
 
   const parsed = ScheduleCampaignSchema.safeParse(await req.json())
   if (!parsed.success) {
@@ -47,6 +50,8 @@ export async function POST(req: NextRequest, context: RouteContext) {
 export async function DELETE(req: NextRequest, context: RouteContext) {
   const auth = await requireAuth(req)
   if (!auth) return unauthorizedResponse()
+  const denied = requirePermission(auth, 'campaigns:write')
+  if (denied) return denied
 
   try {
     await connectDB()

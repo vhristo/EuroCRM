@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/db'
 import { requireAuth, unauthorizedResponse } from '@/lib/auth'
+import { applyOwnerFilter } from '@/lib/rbac'
 import Deal from '@/models/Deal'
 import mongoose from 'mongoose'
 
@@ -15,10 +16,15 @@ export async function GET(req: NextRequest) {
   const now = new Date()
   const startOfCurrentMonth = new Date(now.getFullYear(), now.getMonth(), 1)
 
+  const scope = applyOwnerFilter(
+    { organizationId: new mongoose.Types.ObjectId(auth.organizationId) },
+    auth
+  )
+
   const wonByMonth = await Deal.aggregate([
     {
       $match: {
-        organizationId: new mongoose.Types.ObjectId(auth.organizationId),
+        ...scope,
         status: 'won',
         wonAt: { $gte: new Date(now.getFullYear(), now.getMonth() - months + 1, 1) },
       },
@@ -39,7 +45,7 @@ export async function GET(req: NextRequest) {
   const forecast = await Deal.aggregate([
     {
       $match: {
-        organizationId: new mongoose.Types.ObjectId(auth.organizationId),
+        ...scope,
         status: 'open',
         expectedCloseDate: {
           $gte: startOfCurrentMonth,

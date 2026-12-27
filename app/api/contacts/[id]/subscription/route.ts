@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
+import { applyOwnerFilter } from '@/lib/rbac'
 import { hashEmail, suppress, unsuppress } from '@/lib/campaigns/suppression'
 import { connectDB } from '@/lib/db'
 import { ContactSubscriptionSchema } from '@/lib/validators/contactSchema'
@@ -22,7 +23,9 @@ export async function PUT(req: NextRequest, context: RouteContext) {
   try {
     await connectDB()
 
-    const contact = await Contact.findOne({ _id: id, organizationId: auth.organizationId })
+    const contact = await Contact.findOne(
+      applyOwnerFilter({ _id: id, organizationId: auth.organizationId }, auth)
+    )
       .select('email')
       .lean<{ email?: string } | null>()
     if (!contact) {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/db'
 import { requireAuth, unauthorizedResponse } from '@/lib/auth'
+import { applyOwnerFilter } from '@/lib/rbac'
 import Activity from '@/models/Activity'
 import { evaluateWorkflows } from '@/lib/workflows/engine'
 import { serializeActivity } from '@/lib/v1/handlers'
@@ -17,10 +18,9 @@ export async function PUT(req: NextRequest, context: RouteContext) {
   const { id } = await context.params
   await connectDB()
 
-  const activity = await Activity.findOne({
-    _id: id,
-    organizationId: auth.organizationId,
-  })
+  const activity = await Activity.findOne(
+    applyOwnerFilter({ _id: id, organizationId: auth.organizationId }, auth)
+  )
 
   if (!activity) {
     return NextResponse.json({ error: 'Activity not found' }, { status: 404 })
@@ -29,7 +29,7 @@ export async function PUT(req: NextRequest, context: RouteContext) {
   const newDone = !activity.done
 
   const updated = await Activity.findOneAndUpdate(
-    { _id: id, organizationId: auth.organizationId },
+    applyOwnerFilter({ _id: id, organizationId: auth.organizationId }, auth),
     {
       $set: {
         done: newDone,

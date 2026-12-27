@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/db'
 import { requireAuth, unauthorizedResponse } from '@/lib/auth'
+import { applyOwnerFilter } from '@/lib/rbac'
 import Contact from '@/models/Contact'
 import Deal from '@/models/Deal'
 import Activity from '@/models/Activity'
@@ -12,18 +13,21 @@ export async function GET(req: NextRequest) {
 
   await connectDB()
 
-  const orgId = new mongoose.Types.ObjectId(auth.organizationId)
+  const scope = applyOwnerFilter(
+    { organizationId: new mongoose.Types.ObjectId(auth.organizationId) },
+    auth
+  )
 
   const [totalContacts, openDeals, pipelineValue, activitiesDue] =
     await Promise.all([
-      Contact.countDocuments({ organizationId: orgId }),
-      Deal.countDocuments({ organizationId: orgId, status: 'open' }),
+      Contact.countDocuments(scope),
+      Deal.countDocuments({ ...scope, status: 'open' }),
       Deal.aggregate([
-        { $match: { organizationId: orgId, status: 'open' } },
+        { $match: { ...scope, status: 'open' } },
         { $group: { _id: null, total: { $sum: '$value' } } },
       ]),
       Activity.countDocuments({
-        organizationId: orgId,
+        ...scope,
         done: false,
         dueDate: { $lte: new Date() },
       }),

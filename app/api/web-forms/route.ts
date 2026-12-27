@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { nanoid } from 'nanoid'
 import { connectDB } from '@/lib/db'
 import { requireAuth, unauthorizedResponse } from '@/lib/auth'
+import { requirePermission } from '@/lib/rbac'
 import { CreateWebFormSchema } from '@/lib/validators/webFormSchema'
 import WebForm from '@/models/WebForm'
 import { PAGINATION } from '@/utils/constants'
@@ -29,6 +30,8 @@ function generateSlug(name: string): string {
 export async function GET(req: NextRequest) {
   const auth = await requireAuth(req)
   if (!auth) return unauthorizedResponse()
+  const denied = requirePermission(auth, 'web_forms:read')
+  if (denied) return denied
 
   await connectDB()
 
@@ -65,6 +68,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const auth = await requireAuth(req)
   if (!auth) return unauthorizedResponse()
+  const denied = requirePermission(auth, 'web_forms:write')
+  if (denied) return denied
 
   const parsed = CreateWebFormSchema.safeParse(await req.json())
   if (!parsed.success) {

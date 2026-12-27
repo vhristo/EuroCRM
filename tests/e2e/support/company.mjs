@@ -122,6 +122,33 @@ export async function createCompany({ app, db }, { mail, contacts = 0 } = {}) {
   return company
 }
 
+/** Adds a new account with the given role. The app has no invitations yet, so through the database. */
+export async function addMember(context, company, role) {
+  const { app, db } = context
+  const own = await createCompany(context)
+  const { organizationId } = company
+  await db.collection('memberships').updateOne(
+    { userId: own.userId },
+    { $set: { organizationId, role } }
+  )
+  const signedIn = await request(app, 'POST', '/api/auth/login', {
+    body: { email: own.email, password: PASSWORD },
+  })
+  assert.equal(signedIn.body.user?.role, role, JSON.stringify(signedIn.body))
+  assert.equal(signedIn.body.user.organizationId, String(organizationId))
+
+  const { accessToken: token } = signedIn.body
+  const api = (method, path, body) => request(app, method, path, { token, body })
+  return {
+    app, email: own.email, password: PASSWORD, userId: own.userId, organizationId, token, api,
+    async create(path, body) {
+      const response = await api('POST', path, body)
+      assert.ok(response.status < 300, `POST ${path}: ${JSON.stringify(response.body)}`)
+      return response.body
+    },
+  }
+}
+
 function campaignHandle(company, db, id) {
   const _id = new ObjectId(id)
   const campaigns = db.collection('campaigns')

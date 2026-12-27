@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
+import { applyOwnerFilter, requirePermission } from '@/lib/rbac'
 import { getUnsubscribedAt, hashEmail } from '@/lib/campaigns/suppression'
 import { connectDB } from '@/lib/db'
 import { UpdateContactSchema } from '@/lib/validators/contactSchema'
@@ -19,10 +20,9 @@ export async function GET(req: NextRequest, context: RouteContext) {
   try {
     await connectDB()
 
-    const contact = await Contact.findOne({
-      _id: id,
-      organizationId: auth.organizationId,
-    }).lean<Record<string, unknown>>()
+    const contact = await Contact.findOne(
+      applyOwnerFilter({ _id: id, organizationId: auth.organizationId }, auth)
+    ).lean<Record<string, unknown>>()
 
     if (!contact) {
       return NextResponse.json({ error: 'Contact not found' }, { status: 404 })
@@ -71,7 +71,7 @@ export async function PUT(req: NextRequest, context: RouteContext) {
     }
 
     const updated = await Contact.findOneAndUpdate(
-      { _id: id, organizationId: auth.organizationId },
+      applyOwnerFilter({ _id: id, organizationId: auth.organizationId }, auth),
       { $set: { ...contactData, ...customFieldSetPaths(customFieldResult.values) } },
       { returnDocument: 'after', runValidators: true }
     ).lean<Record<string, unknown>>()
@@ -96,16 +96,17 @@ export async function PUT(req: NextRequest, context: RouteContext) {
 export async function DELETE(req: NextRequest, context: RouteContext) {
   const auth = await requireAuth(req)
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = requirePermission(auth, 'contacts:delete')
+  if (denied) return denied
 
   const { id } = await context.params
 
   try {
     await connectDB()
 
-    const deleted = await Contact.findOneAndDelete({
-      _id: id,
-      organizationId: auth.organizationId,
-    })
+    const deleted = await Contact.findOneAndDelete(
+      applyOwnerFilter({ _id: id, organizationId: auth.organizationId }, auth)
+    )
 
     if (!deleted) {
       return NextResponse.json({ error: 'Contact not found' }, { status: 404 })

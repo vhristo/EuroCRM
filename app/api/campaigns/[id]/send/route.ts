@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
+import { requirePermission } from '@/lib/rbac'
 import { connectDB } from '@/lib/db'
 import {
   NO_EMAIL_CONFIG,
@@ -20,6 +21,8 @@ type RouteContext = { params: Promise<{ id: string }> }
 export async function POST(req: NextRequest, context: RouteContext) {
   const auth = await requireAuth(req)
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = requirePermission(auth, 'campaigns:write')
+  if (denied) return denied
 
   const { id } = await context.params
   const scope = { _id: id, organizationId: auth.organizationId }

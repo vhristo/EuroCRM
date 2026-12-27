@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
-import { requireRole } from '@/lib/rbac'
+import { requirePermission, requireRole } from '@/lib/rbac'
 import { connectDB } from '@/lib/db'
 import { UpdateWebhookSchema } from '@/lib/validators/webhookSchema'
 import Webhook from '@/models/Webhook'
@@ -27,6 +27,8 @@ function serializeWebhook(w: Record<string, unknown>, organizationId: string): R
 export async function GET(req: NextRequest, context: RouteContext) {
   const auth = await requireAuth(req)
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = requirePermission(auth, 'webhooks:read')
+  if (denied) return denied
 
   const { id } = await context.params
 

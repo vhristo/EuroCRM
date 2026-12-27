@@ -260,6 +260,13 @@ Returns a paginated list of matching contacts based on the current `recipientFil
 
 ---
 
+## RBAC Notes
+
+- Only managers and admins can create, change, delete, send, schedule, pause or test campaigns.
+- Sales reps can open campaigns and see the statistics. The recipient list and the preview show contacts of the whole organization, so sales reps cannot open those.
+
+---
+
 ## API Routes (Internal)
 
 | Method | Path | Description |

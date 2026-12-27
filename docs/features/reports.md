@@ -118,7 +118,7 @@ The default locale is `de-DE` for EUR values (European formatting convention).
 
 ## RBAC Notes
 
-All report endpoints require authentication. Results are always scoped to the authenticated user's organization. Sales reps see organization-wide reports (not just their own data) but cannot see users or settings.
+All report endpoints require authentication. Results are always scoped to the authenticated user's organization. For sales reps, every report counts only their own deals, contacts and activities, so the leaderboard contains just themselves. Managers and admins see the figures of the whole organization.
 
 ---
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
+import { checkRecordLinks } from '@/lib/recordLinks'
 import { connectDB } from '@/lib/db'
 import { SendEmailSchema } from '@/lib/validators/emailSchema'
 import { sendEmail } from '@/lib/email'
@@ -19,6 +20,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   await connectDB()
+
+  const linkError = await checkRecordLinks(auth, parsed.data)
+  if (linkError) return linkError
 
   const orgId = new mongoose.Types.ObjectId(auth.organizationId)
 

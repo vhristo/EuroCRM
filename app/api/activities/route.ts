@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/db'
 import { requireAuth, unauthorizedResponse } from '@/lib/auth'
+import { applyOwnerFilter } from '@/lib/rbac'
 import { CreateActivitySchema } from '@/lib/validators/activitySchema'
+import { checkRecordLinks } from '@/lib/recordLinks'
 import Activity from '@/models/Activity'
 import { serializeActivity } from '@/lib/v1/handlers'
 import { fireWebhooks } from '@/lib/webhooks'
@@ -22,12 +24,14 @@ export async function GET(req: NextRequest) {
   const dealId = searchParams.get('dealId') || ''
   const ownerId = searchParams.get('ownerId') || ''
 
-  const filter: Record<string, unknown> = { organizationId: auth.organizationId }
-  if (type) filter.type = type
-  if (done !== null && done !== '') filter.done = done === 'true'
-  if (contactId) filter.contactId = contactId
-  if (dealId) filter.dealId = dealId
-  if (ownerId) filter.ownerId = ownerId
+  const requested: Record<string, unknown> = { organizationId: auth.organizationId }
+  if (type) requested.type = type
+  if (done !== null && done !== '') requested.done = done === 'true'
+  if (contactId) requested.contactId = contactId
+  if (dealId) requested.dealId = dealId
+  if (ownerId) requested.ownerId = ownerId
+
+  const filter = applyOwnerFilter(requested, auth)
 
   const [items, total] = await Promise.all([
     Activity.find(filter).sort({ dueDate: 1, createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
@@ -47,6 +51,9 @@ export async function POST(req: NextRequest) {
   }
 
   await connectDB()
+
+  const linkError = await checkRecordLinks(auth, parsed.data)
+  if (linkError) return linkError
 
   const data: Record<string, unknown> = {
     ...parsed.data,

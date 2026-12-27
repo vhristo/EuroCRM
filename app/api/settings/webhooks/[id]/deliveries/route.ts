@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
+import { requirePermission } from '@/lib/rbac'
 import { connectDB } from '@/lib/db'
 import WebhookDelivery from '@/models/WebhookDelivery'
 import Webhook from '@/models/Webhook'
@@ -9,6 +10,8 @@ type RouteContext = { params: Promise<{ id: string }> }
 export async function GET(req: NextRequest, context: RouteContext) {
   const auth = await requireAuth(req)
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = requirePermission(auth, 'webhooks:read')
+  if (denied) return denied
 
   const { id } = await context.params
 

@@ -171,6 +171,12 @@ Set `active: false` via `PUT /api/web-forms/:id` to stop accepting submissions. 
 
 ---
 
+## RBAC Notes
+
+Sales reps can open web forms and copy the embed code. Only managers and admins can create, change or delete them.
+
+---
+
 ## API Routes (Internal)
 
 | Method | Path | Description |

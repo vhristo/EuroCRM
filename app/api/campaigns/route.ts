@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
+import { requirePermission } from '@/lib/rbac'
 import { connectDB } from '@/lib/db'
 import { CreateCampaignSchema } from '@/lib/validators/campaignSchema'
 import Campaign from '@/models/Campaign'
@@ -8,6 +9,8 @@ import { PAGINATION } from '@/utils/constants'
 export async function GET(req: NextRequest) {
   const auth = await requireAuth(req)
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = requirePermission(auth, 'campaigns:read')
+  if (denied) return denied
 
   try {
     await connectDB()
@@ -56,6 +59,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const auth = await requireAuth(req)
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = requirePermission(auth, 'campaigns:write')
+  if (denied) return denied
 
   const body: unknown = await req.json()
   const parsed = CreateCampaignSchema.safeParse(body)

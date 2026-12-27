@@ -7,9 +7,11 @@ import { CampaignList } from '@/components/campaigns/CampaignList'
 import { CampaignForm } from '@/components/campaigns/CampaignForm'
 import { useRouter } from 'next/navigation'
 import type { ICampaign } from '@/types/campaign'
+import { usePermission } from '@/hooks/usePermission'
 
 export default function CampaignsPage() {
   const router = useRouter()
+  const canWrite = usePermission('campaigns:write')
   const [createOpen, setCreateOpen] = useState(false)
 
   const handleSuccess = (campaign: ICampaign) => {
@@ -22,7 +24,7 @@ export default function CampaignsPage() {
     <div className="flex flex-col gap-4 p-6">
       <PageHeader
         title="Email Campaigns"
-        actionLabel="New Campaign"
+        actionLabel={canWrite ? 'New Campaign' : undefined}
         onAction={() => setCreateOpen(true)}
       />
 

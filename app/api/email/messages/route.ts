@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
+import { seesAllRecords } from '@/lib/rbac'
 import { connectDB } from '@/lib/db'
 import EmailMessage from '@/models/EmailMessage'
 import mongoose from 'mongoose'
@@ -67,6 +68,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   if (status && ['queued', 'sent', 'failed'].includes(status)) {
     query.status = status
   }
+  // Emails have a sender instead of an owner
+  if (!seesAllRecords(auth)) query.senderId = new mongoose.Types.ObjectId(auth.userId)
 
   const [docs, total] = await Promise.all([
     EmailMessage.find(query)

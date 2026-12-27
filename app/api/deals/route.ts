@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/db'
 import { requireAuth } from '@/lib/auth'
+import { applyOwnerFilter } from '@/lib/rbac'
 import { resolveCustomFields } from '@/lib/customFields'
+import { checkRecordLinks } from '@/lib/recordLinks'
 import Deal from '@/models/Deal'
 import { CreateDealSchema } from '@/lib/validators/dealSchema'
 import { PAGINATION } from '@/utils/constants'
@@ -30,14 +32,16 @@ export async function GET(req: NextRequest) {
   const contactId = searchParams.get('contactId')
   const search = searchParams.get('search')
 
-  const filter: Record<string, unknown> = { organizationId: auth.organizationId }
+  const requested: Record<string, unknown> = { organizationId: auth.organizationId }
 
-  if (pipelineId) filter.pipelineId = pipelineId
-  if (status) filter.status = status
-  if (stage) filter.stage = stage
-  if (ownerId) filter.ownerId = ownerId
-  if (contactId) filter.contactId = contactId
-  if (search) filter.title = { $regex: search, $options: 'i' }
+  if (pipelineId) requested.pipelineId = pipelineId
+  if (status) requested.status = status
+  if (stage) requested.stage = stage
+  if (ownerId) requested.ownerId = ownerId
+  if (contactId) requested.contactId = contactId
+  if (search) requested.title = { $regex: search, $options: 'i' }
+
+  const filter = applyOwnerFilter(requested, auth)
 
   const [items, total] = await Promise.all([
     Deal.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit).lean(),
@@ -68,6 +72,9 @@ export async function POST(req: NextRequest) {
   await connectDB()
 
   const { expectedCloseDate, customFields, ...rest } = parsed.data
+
+  const linkError = await checkRecordLinks(auth, { contactId: rest.contactId })
+  if (linkError) return linkError
 
   const customFieldResult = await resolveCustomFields(
     auth.organizationId,
