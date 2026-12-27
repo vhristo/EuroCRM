@@ -33,6 +33,7 @@ import { addNotification } from '@/store/slices/uiSlice'
 import { formatDate, formatDateTime } from '@/utils/formatters'
 import { getApiErrorMessage } from '@/utils/apiError'
 import type { ICampaign } from '@/types/campaign'
+import { usePermission } from '@/hooks/usePermission'
 
 const STATUS_COLOR: Record<
   ICampaign['status'],
@@ -51,6 +52,7 @@ const SENDING_POLL_MS = 3000
 export function CampaignList() {
   const router = useRouter()
   const dispatch = useAppDispatch()
+  const canWrite = usePermission('campaigns:write')
 
   const [paginationModel, setPaginationModel] = useState<GridPaginationModel>({
     page: 0,
@@ -227,7 +229,7 @@ export function CampaignList() {
               </IconButton>
             </Tooltip>
 
-            {['draft', 'paused'].includes(row.status) && (
+            {canWrite && ['draft', 'paused'].includes(row.status) && (
               <Tooltip title={row.status === 'paused' ? 'Resume sending' : 'Start sending'}>
                 <IconButton
                   size="small"
@@ -240,7 +242,7 @@ export function CampaignList() {
               </Tooltip>
             )}
 
-            {row.status === 'sending' && (
+            {canWrite && row.status === 'sending' && (
               <Tooltip title="Pause sending">
                 <IconButton
                   size="small"
@@ -253,7 +255,7 @@ export function CampaignList() {
               </Tooltip>
             )}
 
-            {['draft', 'paused'].includes(row.status) && (
+            {canWrite && ['draft', 'paused'].includes(row.status) && (
               <Tooltip title="Edit campaign">
                 <IconButton
                   size="small"
@@ -265,7 +267,7 @@ export function CampaignList() {
               </Tooltip>
             )}
 
-            {row.status !== 'sending' && (
+            {canWrite && row.status !== 'sending' && (
               <Tooltip title="Delete">
                 <IconButton
                   size="small"

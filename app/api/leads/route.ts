@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/db'
 import { requireAuth, unauthorizedResponse } from '@/lib/auth'
+import { applyOwnerFilter } from '@/lib/rbac'
 import { CreateLeadSchema } from '@/lib/validators/leadSchema'
 import Lead from '@/models/Lead'
 import { PAGINATION } from '@/utils/constants'
@@ -21,16 +22,18 @@ export async function GET(req: NextRequest) {
   const status = searchParams.get('status') || ''
   const ownerId = searchParams.get('ownerId') || ''
 
-  const filter: Record<string, unknown> = { organizationId: auth.organizationId }
-  if (status) filter.status = status
-  if (ownerId) filter.ownerId = ownerId
+  const requested: Record<string, unknown> = { organizationId: auth.organizationId }
+  if (status) requested.status = status
+  if (ownerId) requested.ownerId = ownerId
   if (search) {
-    filter.$or = [
+    requested.$or = [
       { name: { $regex: search, $options: 'i' } },
       { email: { $regex: search, $options: 'i' } },
       { company: { $regex: search, $options: 'i' } },
     ]
   }
+
+  const filter = applyOwnerFilter(requested, auth)
 
   const [items, total] = await Promise.all([
     Lead.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),

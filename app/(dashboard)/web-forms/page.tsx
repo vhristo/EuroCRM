@@ -20,6 +20,7 @@ import { DataGrid, type GridColDef, type GridRenderCellParams } from '@mui/x-dat
 import AddIcon from '@mui/icons-material/Add'
 import EditIcon from '@mui/icons-material/Edit'
 import DeleteIcon from '@mui/icons-material/Delete'
+import VisibilityIcon from '@mui/icons-material/Visibility'
 import CodeIcon from '@mui/icons-material/Code'
 import OpenInNewIcon from '@mui/icons-material/OpenInNew'
 import { useRouter } from 'next/navigation'
@@ -27,9 +28,11 @@ import { useGetWebFormsQuery, useDeleteWebFormMutation } from '@/store/api/webFo
 import type { IWebForm } from '@/types/webForm'
 import EmbedCodeDialog from '@/components/web-forms/EmbedCodeDialog'
 import { formatDate } from '@/utils/formatters'
+import { usePermission } from '@/hooks/usePermission'
 
 export default function WebFormsPage() {
   const router = useRouter()
+  const canWrite = usePermission('web_forms:write')
   const [page, setPage] = useState(0)
   const [pageSize, setPageSize] = useState(20)
   const [embedDialogForm, setEmbedDialogForm] = useState<IWebForm | null>(null)
@@ -104,12 +107,12 @@ export default function WebFormsPage() {
       sortable: false,
       renderCell: (params: GridRenderCellParams<IWebForm>) => (
         <Stack direction="row" spacing={0.5} alignItems="center">
-          <Tooltip title="Edit">
+          <Tooltip title={canWrite ? 'Edit' : 'View'}>
             <IconButton
               size="small"
               onClick={() => router.push(`/web-forms/${params.row.id}`)}
             >
-              <EditIcon fontSize="small" />
+              {canWrite ? <EditIcon fontSize="small" /> : <VisibilityIcon fontSize="small" />}
             </IconButton>
           </Tooltip>
           <Tooltip title="Embed Code">
@@ -131,15 +134,17 @@ export default function WebFormsPage() {
               <OpenInNewIcon fontSize="small" />
             </IconButton>
           </Tooltip>
-          <Tooltip title="Delete">
-            <IconButton
-              size="small"
-              color="error"
-              onClick={() => setDeleteTarget(params.row)}
-            >
-              <DeleteIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
+          {canWrite && (
+            <Tooltip title="Delete">
+              <IconButton
+                size="small"
+                color="error"
+                onClick={() => setDeleteTarget(params.row)}
+              >
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
         </Stack>
       ),
     },
@@ -157,13 +162,15 @@ export default function WebFormsPage() {
             Capture leads directly from your website
           </Typography>
         </div>
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => router.push('/web-forms/new')}
-        >
-          New Form
-        </Button>
+        {canWrite && (
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => router.push('/web-forms/new')}
+          >
+            New Form
+          </Button>
+        )}
       </div>
 
       <Box sx={{ flex: 1, minHeight: 400 }}>

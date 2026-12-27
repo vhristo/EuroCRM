@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
+import { seesAllRecords } from '@/lib/rbac'
 import { connectDB } from '@/lib/db'
 import EmailMessage from '@/models/EmailMessage'
 import mongoose from 'mongoose'
@@ -55,10 +56,13 @@ export async function GET(
   await connectDB()
 
   const orgId = new mongoose.Types.ObjectId(auth.organizationId)
-  const doc = await EmailMessage.findOne({
+  const query: Record<string, unknown> = {
     _id: new mongoose.Types.ObjectId(id),
     organizationId: orgId,
-  }).lean<Record<string, unknown>>()
+  }
+  // Emails have a sender instead of an owner
+  if (!seesAllRecords(auth)) query.senderId = new mongoose.Types.ObjectId(auth.userId)
+  const doc = await EmailMessage.findOne(query).lean<Record<string, unknown>>()
 
   if (!doc) {
     return NextResponse.json({ error: 'Message not found' }, { status: 404 })

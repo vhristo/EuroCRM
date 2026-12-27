@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/db'
 import { requireAuth, unauthorizedResponse } from '@/lib/auth'
+import { applyOwnerFilter, requirePermission } from '@/lib/rbac'
 import { UpdateLeadSchema } from '@/lib/validators/leadSchema'
 import Lead from '@/models/Lead'
 import { serializeLead } from '@/lib/v1/handlers'
@@ -17,10 +18,9 @@ export async function GET(req: NextRequest, context: RouteContext) {
   const { id } = await context.params
   await connectDB()
 
-  const lead = await Lead.findOne({
-    _id: id,
-    organizationId: auth.organizationId,
-  }).lean()
+  const lead = await Lead.findOne(
+    applyOwnerFilter({ _id: id, organizationId: auth.organizationId }, auth)
+  ).lean()
 
   if (!lead) {
     return NextResponse.json({ error: 'Lead not found' }, { status: 404 })
@@ -41,7 +41,7 @@ export async function PUT(req: NextRequest, context: RouteContext) {
   const { id } = await context.params
   await connectDB()
 
-  const filter = { _id: id, organizationId: auth.organizationId }
+  const filter = applyOwnerFilter({ _id: id, organizationId: auth.organizationId }, auth)
   // A lead that went back to an earlier status could be converted a second time
   const changesStatus = parsed.data.status !== undefined && parsed.data.status !== 'converted'
 
@@ -69,14 +69,15 @@ export async function PUT(req: NextRequest, context: RouteContext) {
 export async function DELETE(req: NextRequest, context: RouteContext) {
   const auth = await requireAuth(req)
   if (!auth) return unauthorizedResponse()
+  const denied = requirePermission(auth, 'leads:delete')
+  if (denied) return denied
 
   const { id } = await context.params
   await connectDB()
 
-  const result = await Lead.deleteOne({
-    _id: id,
-    organizationId: auth.organizationId,
-  })
+  const result = await Lead.deleteOne(
+    applyOwnerFilter({ _id: id, organizationId: auth.organizationId }, auth)
+  )
 
   if (result.deletedCount === 0) {
     return NextResponse.json({ error: 'Lead not found' }, { status: 404 })

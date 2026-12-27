@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/db'
 import { requireAuth, unauthorizedResponse } from '@/lib/auth'
+import { applyOwnerFilter } from '@/lib/rbac'
 import { ConvertLeadSchema } from '@/lib/validators/leadSchema'
 import Lead from '@/models/Lead'
 import Contact from '@/models/Contact'
@@ -27,11 +28,12 @@ export async function POST(req: NextRequest, context: RouteContext) {
   const { id } = await context.params
   await connectDB()
 
-  const lead = await Lead.findOne({
-    _id: id,
-    organizationId: auth.organizationId,
-    status: { $ne: 'converted' },
-  })
+  const lead = await Lead.findOne(
+    applyOwnerFilter(
+      { _id: id, organizationId: auth.organizationId, status: { $ne: 'converted' } },
+      auth
+    )
+  )
 
   if (!lead) {
     return NextResponse.json(

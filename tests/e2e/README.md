@@ -41,6 +41,7 @@ attached as an artifact.
 | `webhooks` | Events for changes in the app, by web forms and by automations; signatures, retries and switching off |
 | `gdpr` | The export is complete, and nothing personal is left after an erasure |
 | `records` | Updates, custom fields, workflows, web forms, access without a login |
+| `roles` | What sales reps, managers and admins can see and change, and the reports of a sales rep |
 | `sessions` | A password change signs out every other session |
 | `pages` | Every page opens without errors; the pipeline board, forms and previews |
 
@@ -50,6 +51,8 @@ Separation between companies is checked by [scripts/verify](../../scripts/verify
 
 - **A new feature that stores personal data:** also store some in the setup of
   `gdpr.test.mjs`. The tests then fail until the export and the erasure cover it.
+- **A new API route:** decide what sales reps may do with it and add it to
+  `roles.test.mjs`.
 - **A new page:** add it to the list in `pages.test.mjs`.
 - Give each test its own company with `createCompany()`, so tests don't affect
   each other.

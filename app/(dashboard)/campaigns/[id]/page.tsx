@@ -54,6 +54,7 @@ import {
   DataGrid,
 } from '@mui/x-data-grid'
 import type { ICampaign, ICampaignRecipient } from '@/types/campaign'
+import { usePermission } from '@/hooks/usePermission'
 
 const STATUS_COLOR: Record<
   ICampaign['status'],
@@ -97,6 +98,7 @@ export default function CampaignDetailPage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
   const dispatch = useAppDispatch()
+  const canWrite = usePermission('campaigns:write')
 
   const [activeTab, setActiveTab] = useState(0)
   const [editOpen, setEditOpen] = useState(false)
@@ -323,99 +325,101 @@ export default function CampaignDetailPage() {
       )}
 
       {/* Action buttons */}
-      <Box display="flex" gap={1} flexWrap="wrap">
-        {canSend && (
-          <Button
-            variant="contained"
-            startIcon={isSending ? <CircularProgress size={16} color="inherit" /> : <SendIcon />}
-            onClick={handleSend}
-            disabled={isSending}
-          >
-            {isSending ? 'Starting...' : SEND_LABEL[campaign.status] ?? 'Send Campaign'}
-          </Button>
-        )}
+      {canWrite && (
+        <Box display="flex" gap={1} flexWrap="wrap">
+          {canSend && (
+            <Button
+              variant="contained"
+              startIcon={isSending ? <CircularProgress size={16} color="inherit" /> : <SendIcon />}
+              onClick={handleSend}
+              disabled={isSending}
+            >
+              {isSending ? 'Starting...' : SEND_LABEL[campaign.status] ?? 'Send Campaign'}
+            </Button>
+          )}
 
-        {canSchedule && (
-          <Button
-            variant="outlined"
-            startIcon={<ScheduleIcon />}
-            onClick={() => setScheduleOpen(true)}
-          >
-            {campaign.status === 'scheduled' ? 'Change Time' : 'Schedule'}
-          </Button>
-        )}
+          {canSchedule && (
+            <Button
+              variant="outlined"
+              startIcon={<ScheduleIcon />}
+              onClick={() => setScheduleOpen(true)}
+            >
+              {campaign.status === 'scheduled' ? 'Change Time' : 'Schedule'}
+            </Button>
+          )}
 
-        {campaign.status === 'scheduled' && (
-          <Button
-            variant="outlined"
-            color="warning"
-            startIcon={<EventBusyIcon />}
-            onClick={handleCancelSchedule}
-            disabled={isCancelling}
-          >
-            Cancel Schedule
-          </Button>
-        )}
+          {campaign.status === 'scheduled' && (
+            <Button
+              variant="outlined"
+              color="warning"
+              startIcon={<EventBusyIcon />}
+              onClick={handleCancelSchedule}
+              disabled={isCancelling}
+            >
+              Cancel Schedule
+            </Button>
+          )}
 
-        {canPause && (
-          <Button
-            variant="outlined"
-            color="warning"
-            startIcon={isPausing ? <CircularProgress size={16} color="inherit" /> : <PauseIcon />}
-            onClick={handlePause}
-            disabled={isPausing}
-          >
-            {isPausing ? 'Pausing...' : 'Pause'}
-          </Button>
-        )}
+          {canPause && (
+            <Button
+              variant="outlined"
+              color="warning"
+              startIcon={isPausing ? <CircularProgress size={16} color="inherit" /> : <PauseIcon />}
+              onClick={handlePause}
+              disabled={isPausing}
+            >
+              {isPausing ? 'Pausing...' : 'Pause'}
+            </Button>
+          )}
 
-        <Tooltip title="Preview with sample data">
-          <Button
-            variant="outlined"
-            startIcon={
-              isPreviewing ? <CircularProgress size={16} color="inherit" /> : <PreviewIcon />
-            }
-            onClick={handlePreview}
-            disabled={isPreviewing}
-          >
-            Preview
-          </Button>
-        </Tooltip>
+          <Tooltip title="Preview with sample data">
+            <Button
+              variant="outlined"
+              startIcon={
+                isPreviewing ? <CircularProgress size={16} color="inherit" /> : <PreviewIcon />
+              }
+              onClick={handlePreview}
+              disabled={isPreviewing}
+            >
+              Preview
+            </Button>
+          </Tooltip>
 
-        <Tooltip title="Send test email to yourself">
-          <Button
-            variant="outlined"
-            startIcon={
-              isTesting ? <CircularProgress size={16} color="inherit" /> : <EmailIcon />
-            }
-            onClick={handleTest}
-            disabled={isTesting}
-          >
-            {isTesting ? 'Sending...' : 'Test Email'}
-          </Button>
-        </Tooltip>
+          <Tooltip title="Send test email to yourself">
+            <Button
+              variant="outlined"
+              startIcon={
+                isTesting ? <CircularProgress size={16} color="inherit" /> : <EmailIcon />
+              }
+              onClick={handleTest}
+              disabled={isTesting}
+            >
+              {isTesting ? 'Sending...' : 'Test Email'}
+            </Button>
+          </Tooltip>
 
-        {canEdit && (
-          <Button
-            variant="outlined"
-            startIcon={<EditIcon />}
-            onClick={() => setEditOpen(true)}
-          >
-            Edit
-          </Button>
-        )}
+          {canEdit && (
+            <Button
+              variant="outlined"
+              startIcon={<EditIcon />}
+              onClick={() => setEditOpen(true)}
+            >
+              Edit
+            </Button>
+          )}
 
-        {canDelete && (
-          <Button
-            variant="outlined"
-            color="error"
-            startIcon={<DeleteIcon />}
-            onClick={() => setDeleteOpen(true)}
-          >
-            Delete
-          </Button>
-        )}
-      </Box>
+          {canDelete && (
+            <Button
+              variant="outlined"
+              color="error"
+              startIcon={<DeleteIcon />}
+              onClick={() => setDeleteOpen(true)}
+            >
+              Delete
+            </Button>
+          )}
+        </Box>
+      )}
 
       {/* Campaign metadata */}
       <Card variant="outlined">
@@ -469,7 +473,7 @@ export default function CampaignDetailPage() {
             >
               <Tab label="Stats" />
               <Tab label="Template" />
-              <Tab label="Recipients" />
+              {canWrite && <Tab label="Recipients" />}
             </Tabs>
           }
         />

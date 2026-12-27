@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/db'
 import { requireAuth } from '@/lib/auth'
+import { requirePermission } from '@/lib/rbac'
 import Pipeline from '@/models/Pipeline'
 import Deal from '@/models/Deal'
 import { UpdatePipelineSchema } from '@/lib/validators/pipelineSchema'
@@ -39,6 +40,8 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 export async function PUT(req: NextRequest, { params }: RouteParams) {
   const auth = await requireAuth(req)
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = requirePermission(auth, 'pipeline:write')
+  if (denied) return denied
 
   const { id } = await params
 
@@ -65,6 +68,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
 export async function DELETE(req: NextRequest, { params }: RouteParams) {
   const auth = await requireAuth(req)
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = requirePermission(auth, 'pipeline:write')
+  if (denied) return denied
 
   const { id } = await params
   await connectDB()

@@ -48,6 +48,7 @@ import { useAppSelector } from '@/store/hooks'
 import Link from 'next/link'
 import type { ConfirmErasureResponse } from '@/store/api/gdprApi'
 import type { IContact } from '@/types/contact'
+import { usePermission } from '@/hooks/usePermission'
 
 interface ContactDetailProps {
   contact: IContact
@@ -88,6 +89,7 @@ export function ContactDetail({ contact }: ContactDetailProps) {
   const isAdmin = currentUser?.role === 'admin'
   const isAdminOrManager = isAdmin || currentUser?.role === 'manager'
 
+  const canDelete = usePermission('contacts:delete')
   const [deleteContact, { isLoading: isDeleting }] = useDeleteContactMutation()
   const { data: contactDeals } = useGetDealsQuery({ contactId: contact.id })
   const [createRequest, { isLoading: isCreatingRequest }] = useCreateDataRequestMutation()
@@ -173,15 +175,17 @@ export function ContactDetail({ contact }: ContactDetailProps) {
         >
           Edit
         </Button>
-        <Button
-          variant="outlined"
-          color="error"
-          startIcon={<Delete />}
-          onClick={() => setDeleteOpen(true)}
-          size="small"
-        >
-          Delete
-        </Button>
+        {canDelete && (
+          <Button
+            variant="outlined"
+            color="error"
+            startIcon={<Delete />}
+            onClick={() => setDeleteOpen(true)}
+            size="small"
+          >
+            Delete
+          </Button>
+        )}
 
         {isAdminOrManager && (
           <Tooltip title="Export all personal data for this contact (GDPR Art. 15)">

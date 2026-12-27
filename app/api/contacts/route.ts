@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth'
+import { applyOwnerFilter } from '@/lib/rbac'
 import { connectDB } from '@/lib/db'
 import { CreateContactSchema } from '@/lib/validators/contactSchema'
 import { resolveCustomFields } from '@/lib/customFields'
@@ -30,16 +31,16 @@ export async function GET(req: NextRequest) {
     const ownerId = searchParams.get('ownerId')?.trim() ?? ''
 
     // Always scope by organizationId — multi-tenant boundary
-    const filter: Record<string, unknown> = {
+    const requested: Record<string, unknown> = {
       organizationId: auth.organizationId,
     }
 
     if (ownerId) {
-      filter.ownerId = ownerId
+      requested.ownerId = ownerId
     }
 
     if (search) {
-      filter.$or = [
+      requested.$or = [
         { firstName: { $regex: search, $options: 'i' } },
         { lastName: { $regex: search, $options: 'i' } },
         { email: { $regex: search, $options: 'i' } },
@@ -48,6 +49,8 @@ export async function GET(req: NextRequest) {
     }
 
     const skip = (page - 1) * limit
+
+    const filter = applyOwnerFilter(requested, auth)
 
     const [items, total] = await Promise.all([
       Contact.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),

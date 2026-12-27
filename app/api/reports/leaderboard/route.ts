@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/db'
 import { requireAuth, unauthorizedResponse } from '@/lib/auth'
+import { applyOwnerFilter } from '@/lib/rbac'
 import Deal from '@/models/Deal'
 import User from '@/models/User'
 import Membership from '@/models/Membership'
@@ -32,11 +33,14 @@ export async function GET(req: NextRequest) {
 
   const leaderboard = await Deal.aggregate([
     {
-      $match: {
-        organizationId: new mongoose.Types.ObjectId(auth.organizationId),
-        status: 'won',
-        wonAt: { $gte: startDate },
-      },
+      $match: applyOwnerFilter(
+        {
+          organizationId: new mongoose.Types.ObjectId(auth.organizationId),
+          status: 'won',
+          wonAt: { $gte: startDate },
+        },
+        auth
+      ),
     },
     {
       $group: {

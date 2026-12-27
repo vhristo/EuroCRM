@@ -29,6 +29,7 @@ import ActivityTimeline from '@/components/activities/ActivityTimeline'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import PersonIcon from '@mui/icons-material/Person'
+import { usePermission } from '@/hooks/usePermission'
 
 interface DealDetailProps {
   deal: IDeal
@@ -64,6 +65,7 @@ export default function DealDetail({ deal }: DealDetailProps) {
   const [deleteOpen, setDeleteOpen] = useState(false)
 
   const [updateDeal, { isLoading: updating }] = useUpdateDealMutation()
+  const canDelete = usePermission('deals:delete')
   const [deleteDeal, { isLoading: deleting }] = useDeleteDealMutation()
 
   const { data: linkedContact } = useGetContactQuery(deal.contactId!, { skip: !deal.contactId })
@@ -143,15 +145,17 @@ export default function DealDetail({ deal }: DealDetailProps) {
                   Mark Lost
                 </Button>
               )}
-              <Button
-                variant="outlined"
-                color="error"
-                size="small"
-                startIcon={<DeleteIcon />}
-                onClick={() => setDeleteOpen(true)}
-              >
-                Delete
-              </Button>
+              {canDelete && (
+                <Button
+                  variant="outlined"
+                  color="error"
+                  size="small"
+                  startIcon={<DeleteIcon />}
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  Delete
+                </Button>
+              )}
             </Box>
           </Box>
         </CardContent>

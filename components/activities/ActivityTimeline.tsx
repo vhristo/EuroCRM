@@ -30,6 +30,7 @@ import {
   useDeleteActivityMutation,
 } from '@/store/api/activitiesApi'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { usePermission } from '@/hooks/usePermission'
 
 const typeIcons: Record<string, React.ReactElement> = {
   call: <PhoneIcon fontSize="small" />,
@@ -65,6 +66,7 @@ export default function ActivityTimeline({ contactId, dealId, doneFilter }: Acti
 
   const { data, isLoading } = useGetActivitiesQuery(params)
   const [toggleDone] = useToggleActivityDoneMutation()
+  const canDelete = usePermission('activities:delete')
   const [deleteActivity] = useDeleteActivityMutation()
 
   const handleMenuOpen = (event: React.MouseEvent<HTMLElement>, id: string) => {
@@ -150,15 +152,17 @@ export default function ActivityTimeline({ contactId, dealId, doneFilter }: Acti
         <MenuItem onClick={handleMenuClose}>
           <EditIcon fontSize="small" sx={{ mr: 1 }} /> Edit
         </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setDeleteId(menuId)
-            handleMenuClose()
-          }}
-          sx={{ color: 'error.main' }}
-        >
-          <DeleteIcon fontSize="small" sx={{ mr: 1 }} /> Delete
-        </MenuItem>
+        {canDelete && (
+          <MenuItem
+            onClick={() => {
+              setDeleteId(menuId)
+              handleMenuClose()
+            }}
+            sx={{ color: 'error.main' }}
+          >
+            <DeleteIcon fontSize="small" sx={{ mr: 1 }} /> Delete
+          </MenuItem>
+        )}
       </Menu>
 
       <ConfirmDialog

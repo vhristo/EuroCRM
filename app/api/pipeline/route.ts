@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { connectDB } from '@/lib/db'
 import { requireAuth } from '@/lib/auth'
+import { requirePermission } from '@/lib/rbac'
 import Pipeline from '@/models/Pipeline'
 import { seedOrganization } from '@/lib/orgBootstrap'
 import { DEFAULT_PIPELINE_STAGES } from '@/utils/constants'
@@ -41,6 +42,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const auth = await requireAuth(req)
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = requirePermission(auth, 'pipeline:write')
+  if (denied) return denied
 
   const parsed = CreatePipelineSchema.safeParse(await req.json())
   if (!parsed.success) {

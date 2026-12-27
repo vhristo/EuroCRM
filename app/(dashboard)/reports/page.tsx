@@ -23,8 +23,11 @@ import {
   useGetLeaderboardQuery,
 } from '@/store/api/reportsApi'
 import { formatCurrency } from '@/utils/formatters'
+import { useAuth } from '@/hooks/useAuth'
+import { roleSeesAllRecords } from '@/lib/permissions'
 
 export default function ReportsPage() {
+  const seesAll = roleSeesAllRecords(useAuth().user?.role)
   const [leaderboardPeriod, setLeaderboardPeriod] = useState('month')
 
   const { data: pipelineData, isLoading: pipelineLoading } = useGetPipelineSummaryQuery({})
@@ -144,7 +147,7 @@ export default function ReportsPage() {
           <Card>
             <CardContent>
               <div className="flex items-center justify-between mb-4">
-                <Typography variant="h6">Sales Leaderboard</Typography>
+                <Typography variant="h6">{seesAll ? 'Sales Leaderboard' : 'Your Sales'}</Typography>
                 <ToggleButtonGroup
                   value={leaderboardPeriod}
                   exclusive
@@ -163,7 +166,7 @@ export default function ReportsPage() {
                 <Table>
                   <TableHead>
                     <TableRow>
-                      <TableCell>Rank</TableCell>
+                      {seesAll && <TableCell>Rank</TableCell>}
                       <TableCell>Name</TableCell>
                       <TableCell align="right">Won Deals</TableCell>
                       <TableCell align="right">Revenue</TableCell>
@@ -172,13 +175,15 @@ export default function ReportsPage() {
                   <TableBody>
                     {leaderboardData.leaderboard.map((entry) => (
                       <TableRow key={entry.userId}>
-                        <TableCell>
-                          <Chip
-                            label={`#${entry.rank}`}
-                            size="small"
-                            color={entry.rank <= 3 ? 'primary' : 'default'}
-                          />
-                        </TableCell>
+                        {seesAll && (
+                          <TableCell>
+                            <Chip
+                              label={`#${entry.rank}`}
+                              size="small"
+                              color={entry.rank <= 3 ? 'primary' : 'default'}
+                            />
+                          </TableCell>
+                        )}
                         <TableCell>
                           <div>
                             <Typography variant="body2" fontWeight={600}>{entry.name}</Typography>

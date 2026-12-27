@@ -236,13 +236,17 @@ Three roles are available:
 | `activities:read` | Yes | Yes | Yes (own only) |
 | `activities:write` | Yes | Yes | Yes (own only) |
 | `activities:delete` | Yes | Yes | No |
-| `reports:read` | Yes | Yes | Yes |
+| `reports:read` | Yes | Yes | Yes (own only) |
 | `pipeline:read` | Yes | Yes | Yes |
 | `pipeline:write` | Yes | Yes | No |
 | `settings:read` | Yes | Yes | No |
 | `settings:write` | Yes | No | No |
 | `users:read` | Yes | Yes | No |
 | `users:write` | Yes | No | No |
+| `campaigns:read` | Yes | Yes | Yes (no recipients or preview) |
+| `campaigns:write` | Yes | Yes | No |
+| `web_forms:read` | Yes | Yes | Yes |
+| `web_forms:write` | Yes | Yes | No |
 | `workflows:read` | Yes | Yes | Yes |
 | `workflows:write` | Yes | Yes | No |
 | `gdpr:export` | Yes | Yes | No |
@@ -252,7 +256,22 @@ Three roles are available:
 | `webhooks:read` | Yes | Yes | No |
 | `webhooks:write` | Yes | No | No |
 
-**"own only"** means sales reps automatically have an `ownerId` filter applied to all queries — they see only records they own.
+**"own only"** means sales reps automatically have an `ownerId` filter applied to all queries — they see only records they own. For somebody else's record the API answers 404, as if it did not exist. An action the role does not allow answers 403 with `code: "INSUFFICIENT_ROLE"`.
+
+- **Emails** have a sender instead of an owner: sales reps see the emails they sent themselves.
+- **Links:** a deal, activity or email can only be linked to a contact or deal that the user can open. A link that is already there can stay when the record is edited.
+- **API keys** have their own permissions and are not limited to one owner.
+
+The matrix is in `lib/permissions.ts`. Routes use `requirePermission()` and `applyOwnerFilter()` from `lib/rbac.ts`; the interface hides actions with `usePermission()`:
+
+```typescript
+const denied = requirePermission(auth, 'contacts:delete')
+if (denied) return denied
+
+await Contact.findOne(applyOwnerFilter({ _id: id, organizationId: auth.organizationId }, auth))
+```
+
+A changed role takes effect when the access token is renewed, after 15 minutes at most.
 
 ---
 

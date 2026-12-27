@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/db'
 import { requireAuth, unauthorizedResponse } from '@/lib/auth'
+import { requirePermission } from '@/lib/rbac'
 import { UpdateWebFormSchema } from '@/lib/validators/webFormSchema'
 import WebForm from '@/models/WebForm'
 
@@ -21,6 +22,8 @@ interface RouteContext {
 export async function GET(req: NextRequest, context: RouteContext) {
   const auth = await requireAuth(req)
   if (!auth) return unauthorizedResponse()
+  const denied = requirePermission(auth, 'web_forms:read')
+  if (denied) return denied
 
   const { id } = await context.params
 
@@ -41,6 +44,8 @@ export async function GET(req: NextRequest, context: RouteContext) {
 export async function PUT(req: NextRequest, context: RouteContext) {
   const auth = await requireAuth(req)
   if (!auth) return unauthorizedResponse()
+  const denied = requirePermission(auth, 'web_forms:write')
+  if (denied) return denied
 
   const { id } = await context.params
 
@@ -70,6 +75,8 @@ export async function PUT(req: NextRequest, context: RouteContext) {
 export async function DELETE(req: NextRequest, context: RouteContext) {
   const auth = await requireAuth(req)
   if (!auth) return unauthorizedResponse()
+  const denied = requirePermission(auth, 'web_forms:write')
+  if (denied) return denied
 
   const { id } = await context.params
 

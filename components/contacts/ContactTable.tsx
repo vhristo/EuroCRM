@@ -24,6 +24,7 @@ import { useDebounce } from '@/hooks/useDebounce'
 import { formatDate } from '@/utils/formatters'
 import { TagChips } from '@/components/shared/TagChips'
 import type { IContact } from '@/types/contact'
+import { usePermission } from '@/hooks/usePermission'
 
 export function ContactTable() {
   const router = useRouter()
@@ -43,6 +44,7 @@ export function ContactTable() {
     search: debouncedSearch || undefined,
   })
 
+  const canDelete = usePermission('contacts:delete')
   const [deleteContact, { isLoading: isDeleting }] = useDeleteContactMutation()
 
   const handleRowClick = useCallback(
@@ -146,16 +148,18 @@ export function ContactTable() {
               <Edit fontSize="small" />
             </IconButton>
           </Tooltip>
-          <Tooltip title="Delete contact">
-            <IconButton
-              size="small"
-              color="error"
-              onClick={(e) => handleDeleteClick(e, params.row)}
-              aria-label="delete contact"
-            >
-              <Delete fontSize="small" />
-            </IconButton>
-          </Tooltip>
+          {canDelete && (
+            <Tooltip title="Delete contact">
+              <IconButton
+                size="small"
+                color="error"
+                onClick={(e) => handleDeleteClick(e, params.row)}
+                aria-label="delete contact"
+              >
+                <Delete fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
         </Box>
       ),
     },

@@ -85,6 +85,12 @@ The background check is exposed at `POST /api/deals/check-rotting`, which iterat
 
 ---
 
+## RBAC Notes
+
+Everyone can see the pipelines. Only managers and admins can create, change or delete them. The board shows sales reps only their own deals.
+
+---
+
 ## API Routes (Internal)
 
 These routes require a valid Bearer JWT token (internal app use).

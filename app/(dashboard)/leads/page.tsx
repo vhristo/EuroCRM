@@ -38,6 +38,7 @@ import { TagChips } from '@/components/shared/TagChips'
 import { StatusChip } from '@/components/shared/StatusChip'
 import { useDebounce } from '@/hooks/useDebounce'
 import { formatDate } from '@/utils/formatters'
+import { usePermission } from '@/hooks/usePermission'
 
 export default function LeadsPage() {
   const [page, setPage] = useState(0)
@@ -56,6 +57,7 @@ export default function LeadsPage() {
     search: debouncedSearch || undefined,
     status: statusFilter || undefined,
   })
+  const canDelete = usePermission('leads:delete')
   const [deleteLead] = useDeleteLeadMutation()
   const [convertLead] = useConvertLeadMutation()
   const { data: pipelines } = useGetPipelinesQuery()
@@ -138,17 +140,19 @@ export default function LeadsPage() {
               <ConvertIcon fontSize="small" />
             </IconButton>
           )}
-          <IconButton
-            size="small"
-            color="error"
-            title="Delete"
-            onClick={(e) => {
-              e.stopPropagation()
-              setDeleteId(params.row.id ?? params.row._id)
-            }}
-          >
-            <DeleteIcon fontSize="small" />
-          </IconButton>
+          {canDelete && (
+            <IconButton
+              size="small"
+              color="error"
+              title="Delete"
+              onClick={(e) => {
+                e.stopPropagation()
+                setDeleteId(params.row.id ?? params.row._id)
+              }}
+            >
+              <DeleteIcon fontSize="small" />
+            </IconButton>
+          )}
         </div>
       ),
     },

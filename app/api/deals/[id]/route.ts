@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/db'
 import { requireAuth } from '@/lib/auth'
+import { applyOwnerFilter, requirePermission } from '@/lib/rbac'
 import { resolveCustomFields, customFieldSetPaths } from '@/lib/customFields'
+import { changedLinks, checkRecordLinks } from '@/lib/recordLinks'
 import Deal from '@/models/Deal'
 import { UpdateDealSchema } from '@/lib/validators/dealSchema'
 import { serializeDeal as serializeForWebhook } from '@/lib/v1/handlers'
@@ -33,10 +35,9 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
   await connectDB()
 
-  const deal = await Deal.findOne({
-    _id: id,
-    organizationId: auth.organizationId,
-  }).lean()
+  const deal = await Deal.findOne(
+    applyOwnerFilter({ _id: id, organizationId: auth.organizationId }, auth)
+  ).lean()
 
   if (!deal) {
     return NextResponse.json({ error: 'Deal not found' }, { status: 404 })
@@ -59,6 +60,19 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   await connectDB()
 
   const { expectedCloseDate, status, customFields, ...rest } = parsed.data
+
+  if (rest.contactId) {
+    const current = await Deal.findOne(
+      applyOwnerFilter({ _id: id, organizationId: auth.organizationId }, auth)
+    ).lean<{ contactId?: unknown } | null>()
+    if (!current) return NextResponse.json({ error: 'Deal not found' }, { status: 404 })
+
+    const linkError = await checkRecordLinks(
+      auth,
+      changedLinks(current, { contactId: rest.contactId })
+    )
+    if (linkError) return linkError
+  }
 
   const customFieldResult = await resolveCustomFields(
     auth.organizationId,
@@ -90,7 +104,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   }
 
   const updated = await Deal.findOneAndUpdate(
-    { _id: id, organizationId: auth.organizationId },
+    applyOwnerFilter({ _id: id, organizationId: auth.organizationId }, auth),
     { $set: updateData },
     { returnDocument: 'after' }
   ).lean()
@@ -119,15 +133,16 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
 export async function DELETE(req: NextRequest, { params }: RouteParams) {
   const auth = await requireAuth(req)
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const denied = requirePermission(auth, 'deals:delete')
+  if (denied) return denied
 
   const { id } = await params
 
   await connectDB()
 
-  const deleted = await Deal.findOneAndDelete({
-    _id: id,
-    organizationId: auth.organizationId,
-  }).lean()
+  const deleted = await Deal.findOneAndDelete(
+    applyOwnerFilter({ _id: id, organizationId: auth.organizationId }, auth)
+  ).lean()
 
   if (!deleted) {
     return NextResponse.json({ error: 'Deal not found' }, { status: 404 })

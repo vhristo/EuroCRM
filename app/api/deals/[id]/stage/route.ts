@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { connectDB } from '@/lib/db'
 import { requireAuth } from '@/lib/auth'
+import { applyOwnerFilter } from '@/lib/rbac'
 import Deal from '@/models/Deal'
 import { MoveDealStageSchema } from '@/lib/validators/dealSchema'
 import { evaluateWorkflows } from '@/lib/workflows/engine'
@@ -25,10 +26,9 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   await connectDB()
 
   // Capture previousStage before the update for workflow context
-  const existing = await Deal.findOne({
-    _id: id,
-    organizationId: auth.organizationId,
-  }).lean<Record<string, unknown>>()
+  const existing = await Deal.findOne(
+    applyOwnerFilter({ _id: id, organizationId: auth.organizationId }, auth)
+  ).lean<Record<string, unknown>>()
 
   if (!existing) {
     return NextResponse.json({ error: 'Deal not found' }, { status: 404 })
@@ -47,7 +47,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   }
 
   const updated = await Deal.findOneAndUpdate(
-    { _id: id, organizationId: auth.organizationId },
+    applyOwnerFilter({ _id: id, organizationId: auth.organizationId }, auth),
     { $set: updateData },
     { returnDocument: 'after' }
   ).lean()
