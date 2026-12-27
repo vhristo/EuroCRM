@@ -4,6 +4,7 @@ import { requireAuth } from '@/lib/auth'
 import { hasPermission } from '@/lib/rbac'
 import Workflow from '@/models/Workflow'
 import { UpdateWorkflowSchema } from '@/lib/validators/workflowSchema'
+import { areOwnersInTeam } from '@/lib/workflows/checkOwners'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -63,6 +64,10 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
   }
 
   await connectDB()
+
+  if (!(await areOwnersInTeam(parsed.data.actions ?? [], auth.organizationId))) {
+    return NextResponse.json({ error: 'The new owner is not in this company' }, { status: 400 })
+  }
 
   const updated = await Workflow.findOneAndUpdate(
     { _id: id, organizationId: auth.organizationId },

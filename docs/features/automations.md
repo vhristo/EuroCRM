@@ -178,7 +178,9 @@ Reassigns the entity to a different user.
 
 | Config Field | Type | Required | Description |
 |---|---|---|---|
-| `ownerId` | string | Yes | ID of the user to assign as owner |
+| `ownerId` | string | Yes | ID of the user to assign as owner. The editor shows a list of the team |
+
+The user must belong to the company. If they have left it since, the owner stays the same and the execution log says why. Choose someone else in the automation then.
 
 ### `add_tag`
 

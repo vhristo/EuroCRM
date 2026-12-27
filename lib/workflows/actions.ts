@@ -181,6 +181,12 @@ async function executeAssignOwner(
     return { success: false, error: 'assign_owner: could not determine entity model' }
   }
 
+  // Checked here too: they may have left the company since the workflow was saved.
+  const { isTeamMember } = await import('./checkOwners')
+  if (!(await isTeamMember(ownerId, context.organizationId))) {
+    return { success: false, error: 'The new owner is not in this company' }
+  }
+
   await updateRecord(entityName, entityId, context.organizationId, {
     $set: { ownerId: new mongoose.Types.ObjectId(ownerId) },
   })

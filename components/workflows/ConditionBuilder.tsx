@@ -88,9 +88,9 @@ export default function ConditionBuilder({ conditions, onChange }: ConditionBuil
         </Typography>
       </Typography>
 
-      <Box className="flex flex-col gap-2 mb-3">
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 2 }}>
         {conditions.map((condition, index) => (
-          <Box key={index} className="flex gap-2 items-center">
+          <Box key={index} sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
             {/* Field */}
             <FormControl size="small" sx={{ minWidth: 160 }}>
               <InputLabel>Field</InputLabel>
