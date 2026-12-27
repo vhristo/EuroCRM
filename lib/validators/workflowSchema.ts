@@ -34,11 +34,19 @@ const WorkflowActionTypeEnum = z.enum([
   'send_webhook',
 ])
 
-const WorkflowConditionSchema = z.object({
-  field: z.string().min(1, 'Field is required'),
-  operator: WorkflowConditionOperatorEnum,
-  value: z.union([z.string(), z.number(), z.boolean()]).optional(),
-})
+const WorkflowConditionSchema = z
+  .object({
+    field: z.string().min(1, 'Field is required'),
+    operator: WorkflowConditionOperatorEnum,
+    value: z.union([z.string(), z.number(), z.boolean()]).optional(),
+  })
+  .refine(
+    ({ field, operator, value }) =>
+      field !== 'ownerId' ||
+      !['equals', 'not_equals'].includes(operator) ||
+      AssignOwnerSchema.safeParse({ ownerId: value }).success,
+    { path: ['value'], message: 'Choose the owner to compare with' }
+  )
 
 const WorkflowActionSchema = z
   .object({

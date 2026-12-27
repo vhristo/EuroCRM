@@ -401,7 +401,8 @@ test('the pages of a sales rep work and offer only what is allowed', async () =>
     fields: [{ id: '1', name: 'name', label: 'Name', type: 'text', required: true, order: 0, mapTo: 'name' }],
   })
   const workflow = await admin.create('/api/workflows', {
-    name: 'Tag deals', trigger: 'deal_created', conditions: [], active: false,
+    name: 'Tag deals', trigger: 'deal_created', active: false,
+    conditions: [{ field: 'ownerId', operator: 'equals', value: String(rep.userId) }],
     actions: [
       { type: 'add_tag', config: { tag: 'x' } },
       { type: 'assign_owner', config: { ownerId: String(rep.userId) } },

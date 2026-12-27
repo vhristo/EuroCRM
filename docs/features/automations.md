@@ -83,6 +83,12 @@ Conditions filter whether the workflow should execute for a given entity. All co
 
 For `deal_stage_changed` triggers, use `field: "previousStage"` to match against the stage the deal moved **from**.
 
+### Special Field: `ownerId`
+
+The value is the ID of a user. The editor shows a list of the team, and offers only `equals` and `not_equals`. The owner is the one the record had when the event happened: an `assign_owner` action in the same or another automation does not change it.
+
+When someone leaves the company, their records get a new owner. A condition on that person then no longer matches with `equals`, so choose someone else in the automation.
+
 ### Conditions for Web Forms
 
 A `form_submitted` workflow runs for every web form. Use `field: "form.name"` to limit it to one. All fields of the new lead, and `answers.<field name>`, can be used too.
