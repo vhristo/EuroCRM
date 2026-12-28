@@ -16,6 +16,7 @@ import {
   Tab,
   Box,
 } from '@mui/material'
+import { getApiErrorMessage } from '@/utils/apiError'
 import PageHeader from '@/components/layout/PageHeader'
 import CompanyManager from '@/components/organizations/CompanyManager'
 import TeamManager from '@/components/team/TeamManager'
@@ -148,8 +149,9 @@ export default function SettingsPage() {
       setCurrentPassword('')
       setNewPassword('')
       dispatch(addNotification({ type: 'success', message: 'Password changed.' }))
-    } catch {
-      dispatch(addNotification({ type: 'error', message: 'Failed to change password. Check your current password.' }))
+    } catch (error: unknown) {
+      const message = getApiErrorMessage(error, 'Failed to change password. Check your current password.')
+      dispatch(addNotification({ type: 'error', message }))
     }
   }
 

@@ -45,6 +45,7 @@ attached as an artifact.
 | `roles` | What sales reps, managers and admins can see and change, and the reports of a sales rep |
 | `team` | Invitations, joining with a new or an existing account, changing roles, removing people |
 | `forgot-password` | Links for a new password: who gets one, how long and how often it works |
+| `wrong-passwords` | The limits on guessing passwords, and that they do not lock out the owner |
 | `sessions` | A password change signs out every other session |
 | `pages` | Every page opens without errors; the pipeline board, forms and previews |
 

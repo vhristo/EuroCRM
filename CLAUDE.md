@@ -302,6 +302,7 @@ T
 | 401 | Missing or invalid token |
 | 403 | Valid token, wrong org |
 | 404 | Resource not found (scoped to org) |
+| 429 | Too many wrong passwords |
 | 500 | Unexpected server error |
 
 ---

@@ -19,7 +19,7 @@ import User from '@/models/User'
 import Organization from '@/models/Organization'
 import Membership from '@/models/Membership'
 
-/** Nothing else in this app is rate limited, and this is the first endpoint where
+/** Requests are not rate limited in general, and this is the first endpoint where
  *  an authenticated user can create unbounded top-level records. */
 const MAX_OWNED_ORGANIZATIONS = 10
 

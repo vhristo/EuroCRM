@@ -58,25 +58,27 @@ export async function sendPasswordReset(email: string): Promise<void> {
   }
 }
 
-/** Sets the password and ends every session. Returns false if the link cannot be used. */
-export async function resetPassword(token: string, password: string): Promise<boolean> {
+/** Sets the password and ends every session. Returns the account's email, or null if the link cannot be used. */
+export async function resetPassword(token: string, password: string): Promise<string | null> {
   await connectDB()
   // Deleting it decides who may use it, when the link is used twice at the same moment
   const reset = await PasswordReset.findOneAndDelete({
     tokenHash: await hashToken(token),
     expiresAt: { $gt: new Date() },
   }).lean<{ userId: Types.ObjectId } | null>()
-  if (!reset) return false
+  if (!reset) return null
 
-  const updated = await User.updateOne(
+  const updated = await User.findOneAndUpdate(
     { _id: reset.userId },
     {
       $set: { passwordHash: await bcrypt.hash(password, 12), refreshTokens: [] },
       $inc: { sessionVersion: 1 },
     }
   )
+    .select('email')
+    .lean<{ email: string } | null>()
   await cancelPasswordResets(String(reset.userId))
-  return updated.matchedCount > 0
+  return updated?.email ?? null
 }
 
 /** After any change of the password, older links must not change it again. */
