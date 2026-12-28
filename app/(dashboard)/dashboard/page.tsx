@@ -21,24 +21,25 @@ interface StatCardProps {
 function StatCard({ label, value, icon, color, loading }: StatCardProps) {
   return (
     <Card>
-      <CardContent>
-        <div className="flex items-start justify-between">
+      <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
+        <div className="flex items-start justify-between gap-2">
           <div>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
               {label}
             </Typography>
             {loading ? (
               <Skeleton width={80} height={40} />
             ) : (
-              <Typography variant="h4" sx={{ fontWeight: 700 }}>
+              <Typography variant="h4" sx={{ fontSize: '1.625rem', whiteSpace: 'nowrap' }}>
                 {value}
               </Typography>
             )}
           </div>
           <Box
             sx={{
-              width: 48,
-              height: 48,
+              width: 40,
+              height: 40,
+              flexShrink: 0,
               borderRadius: 2,
               bgcolor: `${color}.50`,
               display: 'flex',
@@ -62,13 +63,7 @@ export default function DashboardPage() {
 
   return (
     <div>
-      <PageHeader title="Dashboard" />
-
-      {firstName && (
-        <Typography variant="h5" sx={{ fontWeight: 600, mb: 4 }}>
-          Welcome back, {firstName}!
-        </Typography>
-      )}
+      <PageHeader title="Dashboard" subtitle={firstName && `Welcome back, ${firstName}!`} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard

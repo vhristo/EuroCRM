@@ -5,7 +5,7 @@ export default function WorkflowsPage() {
   return (
     <div className="flex flex-col h-full">
       <PageHeader title="Automations" />
-      <div className="flex-1 p-6">
+      <div className="flex-1">
         <WorkflowList />
       </div>
     </div>

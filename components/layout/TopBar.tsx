@@ -31,6 +31,7 @@ import { baseApi } from '@/store/api/baseApi'
 import { useSwitchOrganizationMutation } from '@/store/api/organizationsApi'
 import { useAuth } from '@/hooks/useAuth'
 import { useOrganizationSwitch } from '@/hooks/useOrganizationSwitch'
+import Brand from '@/components/layout/Brand'
 import CreateOrganizationDialog from '@/components/organizations/CreateOrganizationDialog'
 
 export default function TopBar() {
@@ -108,23 +109,22 @@ export default function TopBar() {
           <MenuIcon />
         </IconButton>
 
-        {/* App title */}
-        <Typography
-          variant="h6"
-          sx={{ fontWeight: 700, color: 'primary.main' }}
-        >
-          EuroCRM
-        </Typography>
+        {/* The menu shows the name on larger screens */}
+        <Box sx={{ display: { md: 'none' } }}>
+          <Brand size={28} />
+        </Box>
 
         {/* Active company — the ambient signal for which tenant is being edited */}
         {activeOrganization && (
           <Box className="hidden sm:flex items-center gap-1.5" sx={{ minWidth: 0 }}>
-            <Box sx={{ width: '1px', height: 20, bgcolor: 'divider', mx: 1 }} />
-            <BusinessIcon sx={{ fontSize: 16, color: 'text.disabled' }} />
+            <Box
+              sx={{ width: '1px', height: 20, bgcolor: 'divider', mx: 1, display: { md: 'none' } }}
+            />
+            <BusinessIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
             <Typography
               variant="body2"
               noWrap
-              sx={{ fontWeight: 600, color: 'text.secondary' }}
+              sx={{ fontWeight: 600 }}
             >
               {activeOrganization.name}
             </Typography>
@@ -148,6 +148,8 @@ export default function TopBar() {
             borderRadius: 1,
             px: 1,
             py: 0.5,
+            font: 'inherit',
+            color: 'inherit',
             '&:hover': { bgcolor: 'action.hover' },
           }}
         >
@@ -155,9 +157,10 @@ export default function TopBar() {
             sx={{
               width: 32,
               height: 32,
-              bgcolor: 'primary.main',
+              bgcolor: 'primary.100',
+              color: 'primary.800',
               fontSize: '0.75rem',
-              fontWeight: 700,
+              fontWeight: 600,
             }}
           >
             {isSwitching ? <CircularProgress size={16} color="inherit" /> : initials}

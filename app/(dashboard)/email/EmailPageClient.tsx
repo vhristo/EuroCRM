@@ -29,7 +29,7 @@ export default function EmailPageClient() {
   }
 
   return (
-    <div className="flex flex-col gap-4 p-6">
+    <div className="flex flex-col gap-4">
       <div>
         <Typography variant="h5" fontWeight={700}>
           Email

@@ -159,7 +159,7 @@ export function ContactDetail({ contact }: ContactDetailProps) {
       )}
 
       {/* Header toolbar */}
-      <Stack direction="row" alignItems="center" spacing={1} mb={3}>
+      <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1} mb={3}>
         <Tooltip title="Back to Contacts">
           <IconButton onClick={() => router.push('/contacts')} size="small">
             <ArrowBack />
@@ -225,12 +225,23 @@ export function ContactDetail({ contact }: ContactDetailProps) {
             sx={{
               border: '1px solid',
               borderColor: 'divider',
-              borderRadius: 2,
+              borderRadius: 3,
+              bgcolor: 'background.paper',
               p: 3,
             }}
           >
             <Box display="flex" flexDirection="column" alignItems="center" mb={3}>
-              <Avatar sx={{ width: 72, height: 72, fontSize: 28, mb: 1.5 }}>
+              <Avatar
+                sx={{
+                  width: 72,
+                  height: 72,
+                  fontSize: 26,
+                  fontWeight: 600,
+                  bgcolor: 'primary.100',
+                  color: 'primary.800',
+                  mb: 1.5,
+                }}
+              >
                 {initials}
               </Avatar>
               <Typography variant="h6" fontWeight={600}>
@@ -294,7 +305,8 @@ export function ContactDetail({ contact }: ContactDetailProps) {
               sx={{
                 border: '1px solid',
                 borderColor: 'divider',
-                borderRadius: 2,
+                borderRadius: 3,
+                bgcolor: 'background.paper',
                 p: 3,
                 mb: 3,
               }}
@@ -315,7 +327,8 @@ export function ContactDetail({ contact }: ContactDetailProps) {
               sx={{
                 border: '1px solid',
                 borderColor: 'divider',
-                borderRadius: 2,
+                borderRadius: 3,
+                bgcolor: 'background.paper',
                 p: 3,
                 mb: 3,
               }}
@@ -334,7 +347,8 @@ export function ContactDetail({ contact }: ContactDetailProps) {
               sx={{
                 border: '1px solid',
                 borderColor: 'divider',
-                borderRadius: 2,
+                borderRadius: 3,
+                bgcolor: 'background.paper',
                 p: 3,
                 mb: 3,
               }}
@@ -351,7 +365,8 @@ export function ContactDetail({ contact }: ContactDetailProps) {
             sx={{
               border: '1px solid',
               borderColor: 'divider',
-              borderRadius: 2,
+              borderRadius: 3,
+              bgcolor: 'background.paper',
               p: 3,
             }}
           >
@@ -380,7 +395,8 @@ export function ContactDetail({ contact }: ContactDetailProps) {
               sx={{
                 border: '1px solid',
                 borderColor: 'divider',
-                borderRadius: 2,
+                borderRadius: 3,
+                bgcolor: 'background.paper',
                 p: 3,
                 mt: 3,
               }}
@@ -415,7 +431,7 @@ export function ContactDetail({ contact }: ContactDetailProps) {
                       </Typography>
                     </Box>
                     <Box display="flex" alignItems="center" gap={1}>
-                      <Chip label={deal.status} size="small" color={deal.status === 'won' ? 'success' : deal.status === 'lost' ? 'error' : 'info'} />
+                      <Chip label={deal.status} size="small" sx={{ textTransform: 'capitalize' }} color={deal.status === 'won' ? 'success' : deal.status === 'lost' ? 'error' : 'info'} />
                       <Typography variant="body2" fontWeight={600}>
                         {formatCurrency(deal.value, deal.currency)}
                       </Typography>
@@ -431,7 +447,8 @@ export function ContactDetail({ contact }: ContactDetailProps) {
             sx={{
               border: '1px solid',
               borderColor: 'divider',
-              borderRadius: 2,
+              borderRadius: 3,
+              bgcolor: 'background.paper',
               p: 3,
               mt: 3,
             }}

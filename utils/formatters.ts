@@ -3,18 +3,20 @@
  * @param cents - integer cents (e.g. 10000 = €100.00)
  * @param currency - ISO currency code (EUR, GBP, USD, etc.)
  * @param locale - BCP 47 locale string (defaults based on currency)
+ * @param decimals - digits after the decimal point
  */
 export function formatCurrency(
   cents: number,
   currency: string = 'EUR',
-  locale?: string
+  locale?: string,
+  decimals: number = 2
 ): string {
   const resolvedLocale = locale ?? getCurrencyLocale(currency)
   return new Intl.NumberFormat(resolvedLocale, {
     style: 'currency',
     currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
   }).format(cents / 100)
 }
 

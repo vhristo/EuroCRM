@@ -151,7 +151,7 @@ export default function WebFormsPage() {
   ]
 
   return (
-    <Box className="flex flex-col gap-4 p-6 h-full">
+    <Box className="flex flex-col gap-4 h-full">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
@@ -188,7 +188,6 @@ export default function WebFormsPage() {
           pageSizeOptions={[10, 20, 50]}
           disableRowSelectionOnClick
           getRowId={(row) => row.id}
-          sx={{ border: 0 }}
         />
       </Box>
 

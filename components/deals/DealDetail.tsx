@@ -29,6 +29,7 @@ import ActivityTimeline from '@/components/activities/ActivityTimeline'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import PersonIcon from '@mui/icons-material/Person'
+import { useStageNames } from '@/hooks/useStageNames'
 import { usePermission } from '@/hooks/usePermission'
 import { RecordOwner } from '@/components/team/RecordOwner'
 
@@ -62,6 +63,7 @@ function InfoRow({ label, value }: InfoRowProps) {
 
 export default function DealDetail({ deal }: DealDetailProps) {
   const router = useRouter()
+  const { stageName } = useStageNames()
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
 
@@ -169,7 +171,7 @@ export default function DealDetail({ deal }: DealDetailProps) {
         <CardContent>
           <Grid container spacing={3}>
             <Grid item xs={12} sm={6}>
-              <InfoRow label="Stage" value={deal.stage} />
+              <InfoRow label="Stage" value={stageName(deal.stage)} />
             </Grid>
             <Grid item xs={12} sm={6}>
               <InfoRow label="Currency" value={deal.currency} />

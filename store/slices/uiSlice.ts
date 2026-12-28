@@ -15,7 +15,8 @@ interface UiState {
 }
 
 const initialState: UiState = {
-  sidebarOpen: true,
+  // Only the menu on phones can be closed. Open, it would cover the page.
+  sidebarOpen: false,
   activeModal: null,
   notifications: [],
 }

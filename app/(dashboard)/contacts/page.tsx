@@ -15,7 +15,7 @@ export default function ContactsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4 p-6">
+    <div>
       <PageHeader
         title="Contacts"
         actionLabel="Add Contact"

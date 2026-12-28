@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Dialog, DialogTitle, DialogContent, Box } from '@mui/material'
+import { Dialog, DialogTitle, DialogContent } from '@mui/material'
 import PageHeader from '@/components/layout/PageHeader'
 import PipelineBoard from '@/components/pipeline/PipelineBoard'
 import PipelineSelector from '@/components/pipeline/PipelineSelector'
@@ -25,20 +25,13 @@ export default function PipelinePage() {
 
   return (
     <div className="flex flex-col h-full">
-      <Box className="flex items-center justify-between">
-        <PageHeader
-          title="Pipeline"
-          actionLabel="Add Deal"
-          onAction={() => setAddOpen(true)}
+      <PageHeader title="Pipeline" actionLabel="Add Deal" onAction={() => setAddOpen(true)}>
+        <PipelineSelector
+          pipelines={pipelines}
+          selectedId={activePipelineId}
+          onChange={setSelectedPipelineId}
         />
-        <Box className="pr-6">
-          <PipelineSelector
-            pipelines={pipelines}
-            selectedId={activePipelineId}
-            onChange={setSelectedPipelineId}
-          />
-        </Box>
-      </Box>
+      </PageHeader>
 
       {/* Board fills remaining vertical space */}
       <div className="flex-1 overflow-hidden">

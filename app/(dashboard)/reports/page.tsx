@@ -23,22 +23,28 @@ import {
   useGetLeaderboardQuery,
 } from '@/store/api/reportsApi'
 import { formatCurrency } from '@/utils/formatters'
+import { useStageNames } from '@/hooks/useStageNames'
 import { useAuth } from '@/hooks/useAuth'
 import { roleSeesAllRecords } from '@/lib/permissions'
 
 export default function ReportsPage() {
   const seesAll = roleSeesAllRecords(useAuth().user?.role)
+  const { stages, hasSeveralPipelines, isLoading: stagesLoading } = useStageNames()
   const [leaderboardPeriod, setLeaderboardPeriod] = useState('month')
 
   const { data: pipelineData, isLoading: pipelineLoading } = useGetPipelineSummaryQuery({})
   const { data: forecastData, isLoading: forecastLoading } = useGetRevenueForecastQuery({ months: 6 })
   const { data: leaderboardData, isLoading: leaderboardLoading } = useGetLeaderboardQuery({ period: leaderboardPeriod })
 
-  const pipelineChartData = pipelineData?.stages.map((s) => ({
-    name: s.stage,
-    value: s.totalValue,
-    value2: s.weightedValue,
-  })) ?? []
+  // In the order of the pipeline. Stages that no longer exist come last.
+  const pipelineChartData = (pipelineData?.stages ?? [])
+    .map((s) => ({ ...s, known: stages.get(s.stage) }))
+    .sort((a, b) => (a.known?.position ?? Infinity) - (b.known?.position ?? Infinity) || 0)
+    .map(({ stage, known, totalValue, weightedValue }) => ({
+      name: known && hasSeveralPipelines ? `${known.name} (${known.pipelineName})` : known?.name ?? stage,
+      value: totalValue,
+      value2: weightedValue,
+    }))
 
   const revenueChartData = [
     ...(forecastData?.wonByMonth.map((m) => ({
@@ -48,34 +54,34 @@ export default function ReportsPage() {
   ]
 
   return (
-    <div className="p-6">
+    <div>
       <PageHeader title="Reports" />
 
-      <Grid container spacing={3} className="mt-2">
+      <Grid container spacing={3}>
         {/* Pipeline Summary */}
         <Grid item xs={12}>
           <Card>
             <CardContent>
               <Typography variant="h6" className="mb-4">Pipeline Summary</Typography>
-              {pipelineLoading ? (
+              {pipelineLoading || stagesLoading ? (
                 <Typography color="text.secondary">Loading...</Typography>
               ) : (
                 <>
-                  <div className="grid grid-cols-3 gap-4 mb-6">
-                    <div className="bg-blue-50 rounded-lg p-4 text-center">
-                      <Typography variant="h4" color="primary">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                    <div className="bg-gray-50 rounded-lg p-4">
+                      <Typography variant="h4" sx={{ fontSize: '1.5rem' }}>
                         {pipelineData?.totals.totalDeals ?? 0}
                       </Typography>
                       <Typography variant="body2" color="text.secondary">Open Deals</Typography>
                     </div>
-                    <div className="bg-green-50 rounded-lg p-4 text-center">
-                      <Typography variant="h4" sx={{ color: '#16a34a' }}>
+                    <div className="bg-gray-50 rounded-lg p-4">
+                      <Typography variant="h4" sx={{ fontSize: '1.5rem' }}>
                         {formatCurrency(pipelineData?.totals.totalValue ?? 0)}
                       </Typography>
                       <Typography variant="body2" color="text.secondary">Total Value</Typography>
                     </div>
-                    <div className="bg-purple-50 rounded-lg p-4 text-center">
-                      <Typography variant="h4" sx={{ color: '#7c3aed' }}>
+                    <div className="bg-gray-50 rounded-lg p-4">
+                      <Typography variant="h4" sx={{ fontSize: '1.5rem' }}>
                         {formatCurrency(pipelineData?.totals.totalWeightedValue ?? 0)}
                       </Typography>
                       <Typography variant="body2" color="text.secondary">Weighted Value</Typography>
@@ -85,6 +91,8 @@ export default function ReportsPage() {
                     data={pipelineChartData}
                     barKey="value"
                     barKey2="value2"
+                    label="Total value"
+                    label2="Weighted value"
                     height={350}
                   />
                 </>

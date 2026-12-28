@@ -182,7 +182,6 @@ export default function EmailList() {
           pageSizeOptions={[10, 20, 50]}
           disableRowSelectionOnClick
           getRowId={(row) => row.id}
-          sx={{ border: 'none' }}
         />
       </Box>
 

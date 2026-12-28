@@ -37,7 +37,7 @@ export default function ContactPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4 p-6">
+    <div className="flex flex-col gap-4">
       <ContactDetail contact={contact} />
     </div>
   )

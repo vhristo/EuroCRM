@@ -82,6 +82,50 @@ describe('with some data', () => {
     await page.locator('.recharts-bar-rectangle path').first().waitFor()
   })
 
+  test('deals and reports show the name of the stage, not its id', async () => {
+    const pipeline = await firstPipeline(company)
+    const stage = pipeline.stages[1]
+    const deal = await company.create('/api/deals', {
+      title: 'Still open', value: 700, currency: 'EUR',
+      stage: stage.id, pipelineId: pipeline.id,
+    })
+    for (const path of ['/deals', `/deals/${deal.id}`, '/reports']) {
+      await page.goto(app.url + path)
+      const main = page.locator('main')
+      await main.getByText(stage.name, { exact: true }).first().waitFor()
+      assert.ok(!(await main.innerText()).includes(stage.id), `${path} shows the id`)
+    }
+  })
+
+  test('the font comes from the app itself', async () => {
+    await page.goto(`${app.url}/dashboard`)
+    await page.locator('main h1').waitFor()
+    const fonts = await page.evaluate(async () => {
+      await document.fonts.ready
+      return [...document.fonts].filter((font) => font.status === 'loaded').map((font) => font.family)
+    })
+    assert.ok(fonts.some((family) => family.includes('Inter')), JSON.stringify(fonts))
+    const hosts = await page.evaluate(() =>
+      performance.getEntriesByType('resource').map((entry) => new URL(entry.name).host)
+    )
+    assert.deepEqual([...new Set(hosts)], [new URL(app.url).host])
+  })
+
+  test('on a phone the menu stays closed until it is opened', async (t) => {
+    const size = page.viewportSize()
+    t.after(() => page.setViewportSize(size))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`${app.url}/dashboard`)
+    await page.locator('main h1').waitFor()
+    const link = page.locator('nav').getByRole('link', { name: 'Contacts' })
+    assert.equal(await link.isVisible(), false)
+
+    await page.getByRole('button', { name: 'toggle sidebar' }).click()
+    await link.click()
+    await page.waitForURL('**/contacts')
+    await link.waitFor({ state: 'hidden' })
+  })
+
   test('the contact form validates and saves', async () => {
     await page.goto(`${app.url}/contacts`)
     await page.getByRole('button', { name: /(new|add|create) contact/i }).first().click()

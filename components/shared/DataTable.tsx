@@ -48,7 +48,7 @@ export function DataTable({
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder={searchPlaceholder}
           size="small"
-          sx={{ width: 320 }}
+          sx={{ width: 360, maxWidth: '100%' }}
           InputProps={{
             startAdornment: (
               <InputAdornment position="start">
@@ -70,21 +70,7 @@ export function DataTable({
         pageSizeOptions={[10, 20, 50]}
         disableRowSelectionOnClick
         autoHeight
-        sx={{
-          border: 'none',
-          '& .MuiDataGrid-columnHeaders': {
-            backgroundColor: 'grey.50',
-            borderBottom: '1px solid',
-            borderColor: 'divider',
-          },
-          '& .MuiDataGrid-cell': {
-            borderColor: 'divider',
-          },
-          '& .MuiDataGrid-row:hover': {
-            cursor: 'pointer',
-            backgroundColor: 'action.hover',
-          },
-        }}
+        sx={{ '& .MuiDataGrid-row': { cursor: rest.onRowClick ? 'pointer' : 'default' } }}
         {...rest}
       />
     </Box>
