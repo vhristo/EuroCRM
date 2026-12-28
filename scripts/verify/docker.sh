@@ -20,7 +20,10 @@ JWT_SECRET="$(openssl rand -hex 32)"
 JWT_REFRESH_SECRET="$(openssl rand -hex 32)"
 ENCRYPTION_KEY="$(openssl rand -hex 16)" # 32 characters
 
-compose() { docker compose --project-name eurocrm-check --env-file /dev/null --file docker-compose.yml "$@"; }
+compose() {
+  docker compose --project-name eurocrm-check --env-file /dev/null \
+    --file docker-compose.yml --file scripts/verify/docker-compose.check.yml "$@"
+}
 
 TMP="$(mktemp -d)"
 OUT="$TMP/out"; HEAD="$TMP/headers"; JAR="$TMP/cookies"; CA="$TMP/ca.crt"
@@ -67,6 +70,11 @@ wait_for_https() {
   done
   stop 'the app did not answer over https within a minute'
 }
+
+if command -v ss > /dev/null; then
+  echo '== Programs already on ports 80, 443 and 3000'
+  sudo -n ss -Hltnp '( sport = :80 or sport = :443 or sport = :3000 )'
+fi
 
 echo '== Build and start'
 compose build || stop 'the images could not be built'
