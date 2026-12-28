@@ -21,6 +21,7 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      REGISTRATION: ${REGISTRATION:-open}
       # https://DOMAIN if there is a domain
       NEXT_PUBLIC_APP_URL: ${DOMAIN:+https://}${DOMAIN:-${NEXT_PUBLIC_APP_URL:-http://localhost}}
       NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-EuroCRM}

@@ -16,6 +16,7 @@ All variables must be set before starting the application. Copy `.env.example` t
 | `NEXT_PUBLIC_APP_URL` | Yes | `http://localhost:3000` | Publicly accessible URL of the application. Used in email tracking links and embed codes. Must not have a trailing slash. |
 | `DOMAIN` | No | — | Production with Docker only. Your domain without `https://`, such as `crm.example.com`. Turns on [HTTPS](#https) and sets `NEXT_PUBLIC_APP_URL` to `https://` plus the domain. |
 | `NEXT_PUBLIC_APP_NAME` | No | `EuroCRM` | Application name shown in the UI and emails |
+| `REGISTRATION` | No | `open` | `closed`: new people can only join [by invitation](./auth.md#closed-registration). Recommended if EuroCRM is only for your own team |
 
 ### MongoDB
 
@@ -247,7 +248,7 @@ The application will listen on port 3000 by default.
 After starting the application for the first time:
 
 1. Navigate to `https://your-domain.com/register`
-2. Create the first account — this user becomes the organization admin
+2. Create the first account — this user becomes the organization admin. Do this right away: until then, anyone who finds the page can, even with `REGISTRATION=closed`
 3. Log in and configure:
    - **Settings → Pipelines**: Create your sales pipeline with stages
    - **Settings → Email**: Configure SMTP if you want to send emails
@@ -279,6 +280,7 @@ Before going live:
 
 - [ ] Set strong, unique values for `JWT_SECRET`, `JWT_REFRESH_SECRET`, and `ENCRYPTION_KEY`
 - [ ] Set `NODE_ENV=production`
+- [ ] Set `REGISTRATION=closed`, unless anyone may create an account and a company
 - [ ] Without `DOMAIN`: set `NEXT_PUBLIC_APP_URL` to the public address (used in email tracking links)
 - [ ] Set `DOMAIN` to turn on [HTTPS](#https), or provide HTTPS another way
 - [ ] Set MongoDB password to something strong (not `changeme`)

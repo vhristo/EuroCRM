@@ -28,6 +28,15 @@ Registration creates a new `User`, a new `Organization`, and a `Membership` join
 
 Email addresses are globally unique, so the same address cannot register twice. To run a second organization, create it from inside the application rather than registering again — see [Organization membership](#organization-membership).
 
+### Closed registration
+
+By default, anyone who can open EuroCRM can create an account and a company of their own. With `REGISTRATION=closed` in `.env`, new people can only join [by invitation](#inviting-colleagues):
+
+- The sign-in page no longer offers to create an account, and `POST /api/auth/register` answers `403` with `code: "REGISTRATION_CLOSED"`.
+- The first account of an installation is always allowed, because there is nobody yet who could invite.
+- Existing accounts are not affected. Everyone who can sign in can still create more companies.
+- Any value other than `open` counts as closed, so a typing mistake does not leave it open.
+
 ---
 
 ## JWT Token Flow

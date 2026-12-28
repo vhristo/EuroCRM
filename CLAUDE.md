@@ -374,6 +374,8 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 NEXT_PUBLIC_APP_NAME=EuroCRM
 DOMAIN=                       # Production with Docker only: turns on HTTPS
 
+REGISTRATION=open             # "closed": new people can only join by invitation
+
 # MongoDB
 MONGODB_URI=mongodb://mongo:27017/eurocrm
 MONGO_USER=admin
