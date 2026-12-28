@@ -87,7 +87,7 @@ For `deal_stage_changed` triggers, use `field: "previousStage"` to match against
 
 The value is the ID of a user. The editor shows a list of the team, and offers only `equals` and `not_equals`. The owner is the one the record had when the event happened: an `assign_owner` action in the same or another automation does not change it.
 
-When someone leaves the company, their records get a new owner. A condition on that person then no longer matches with `equals`, so choose someone else in the automation.
+When somebody is removed from the team, whoever takes over their records takes their place in these conditions too.
 
 ### Conditions for Web Forms
 
@@ -186,7 +186,7 @@ Reassigns the entity to a different user.
 |---|---|---|---|
 | `ownerId` | string | Yes | ID of the user to assign as owner. The editor shows a list of the team |
 
-The user must belong to the company. If they have left it since, the owner stays the same and the execution log says why. Choose someone else in the automation then.
+The user must belong to the company. When somebody is removed from the team, whoever takes over their records takes their place here too. If the user is not in the company for another reason, the owner stays the same and the execution log says why.
 
 ### `add_tag`
 

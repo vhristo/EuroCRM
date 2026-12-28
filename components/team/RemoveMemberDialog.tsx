@@ -64,6 +64,7 @@ export default function RemoveMemberDialog({
           onChange={(e) => setTransferTo(e.target.value)}
           fullWidth
           size="small"
+          helperText="They also take their place in automations that assign or check the owner."
         >
           {others.map((other) => (
             <MenuItem key={other.userId} value={other.userId}>
