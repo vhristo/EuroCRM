@@ -150,3 +150,4 @@ pnpm verify:docker # Builds and checks the production Docker setup
 - [Database migrations](../scripts/README.md)
 - [GDPR Compliance](./gdpr.md)
 - [Deployment Guide](./deployment.md)
+- [Backups](./backups.md)

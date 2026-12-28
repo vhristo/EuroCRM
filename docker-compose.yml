@@ -51,6 +51,38 @@ services:
     networks:
       - eurocrm-network
 
+  # A copy of the database every day. See docs/backups.md.
+  backup:
+    build:
+      context: ./docker
+      dockerfile_inline: |
+        FROM mongo:${MONGO_VERSION:-9.0}
+        COPY --chmod=755 backup.sh /usr/local/bin/backup
+    container_name: eurocrm-backup
+    restart: unless-stopped
+    init: true
+    entrypoint: ['backup']
+    command: ['run']
+    environment:
+      MONGO_USER: ${MONGO_USER:-admin}
+      MONGO_PASS: ${MONGO_PASS:?Set MONGO_PASS in .env}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+    volumes:
+      # A folder and not a volume: `docker compose down -v` must not delete the backups
+      - ${BACKUP_DIR:-./backups}:/backups
+    # The image is made for a database and would get an unused volume for each of these
+    tmpfs: [/data/db, /data/configdb]
+    healthcheck:
+      test: ['CMD', 'backup', 'check']
+      interval: 5m
+      start_period: 1m
+      start_interval: 2s
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - eurocrm-network
+
   caddy:
     build:
       context: ./docker

@@ -158,6 +158,7 @@ eurocrm/
 ├── docker/
 │   ├── Dockerfile
 │   ├── Dockerfile.dev
+│   ├── backup.sh                    # Daily backups, and restoring them
 │   └── Caddyfile
 ├── tailwind.config.ts
 ├── next.config.ts
@@ -360,7 +361,7 @@ docker compose -f docker-compose.dev.yml up
 docker compose up --build
 ```
 
-Services: `app` (Next.js), `mongo` (MongoDB 9), `caddy` (reverse proxy + automatic HTTPS)
+Services: `app` (Next.js), `mongo` (MongoDB 9), `caddy` (reverse proxy + automatic HTTPS), `backup` (daily copy of the database, production only, see `docs/backups.md`)
 
 ---
 
@@ -390,6 +391,10 @@ SMTP_PORT=587
 SMTP_USER=
 SMTP_PASS=
 SMTP_FROM=
+
+# Daily backups (production with Docker), optional
+BACKUP_DIR=
+BACKUP_KEEP=14
 ```
 
 ---
