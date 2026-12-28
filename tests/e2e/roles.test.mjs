@@ -231,7 +231,7 @@ describe('links between records', () => {
       assert.equal(response.status, 400, `${method} ${path}: ${JSON.stringify(response.body)}`)
     }
     assert.equal(String((await stored('deals', own.deals)).contactId), own.contacts)
-    assert.equal(mail.messages?.length ?? 0, 0, 'nothing was sent')
+    assert.equal(mail.to('x@contacts.example'), undefined, 'the email was not sent')
   })
 
   test('nobody can link to a contact of another company', async () => {

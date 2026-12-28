@@ -187,10 +187,18 @@ async function executeAssignOwner(
     return { success: false, error: 'The new owner is not in this company' }
   }
 
-  await updateRecord(entityName, entityId, context.organizationId, {
-    $set: { ownerId: new mongoose.Types.ObjectId(ownerId) },
-  })
+  const newOwner = new mongoose.Types.ObjectId(ownerId)
+  const record = await updateRecord(
+    entityName,
+    entityId,
+    context.organizationId,
+    { $set: { ownerId: newOwner } },
+    { ownerId: { $ne: newOwner } }
+  )
+  if (!record) return { success: true, skipped: 'The record already belongs to this person' }
 
+  const { emailNewOwner } = await import('@/lib/assignmentEmail')
+  void emailNewOwner({ organizationId: context.organizationId, ownerId }, entityName, record)
   return { success: true }
 }
 
@@ -272,18 +280,22 @@ type MongooseModel = {
   ) => { lean: () => Promise<Record<string, unknown> | null> }
 }
 
-/** Changes the record of an automation and tells the webhooks about it. */
+/**
+ * Changes the record of an automation and tells the webhooks about it. Returns null if
+ * there is no such record, or it does not match `condition`.
+ */
 async function updateRecord(
   entityName: WorkflowEntityName,
   id: string,
   organizationId: string,
-  update: { $set?: Record<string, unknown>; $addToSet?: Record<string, unknown> }
-): Promise<void> {
+  update: { $set?: Record<string, unknown>; $addToSet?: Record<string, unknown> },
+  condition: Record<string, unknown> = {}
+): Promise<Record<string, unknown> | null> {
   const model = (await getModelMap())[entityName]
   const record = await model
-    .findOneAndUpdate({ _id: id, organizationId }, update, { returnDocument: 'after' })
+    .findOneAndUpdate({ ...condition, _id: id, organizationId }, update, { returnDocument: 'after' })
     .lean()
-  if (!record) return
+  if (!record) return null
 
   if (entityName === 'Deal') {
     void fireWebhooks(organizationId, dealUpdateEvent(update.$set?.status), serializeDeal(record))
@@ -292,6 +304,7 @@ async function updateRecord(
   } else if (entityName === 'Lead') {
     void fireWebhooks(organizationId, 'lead.updated', serializeLead(record))
   }
+  return record
 }
 
 async function getModelMap(): Promise<Record<WorkflowEntityName, MongooseModel>> {

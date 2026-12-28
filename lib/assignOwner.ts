@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isValidObjectId } from 'mongoose'
+import { emailNewOwner } from '@/lib/assignmentEmail'
 import { requireAuth, unauthorizedResponse } from '@/lib/auth'
 import { connectDB } from '@/lib/db'
 import { requirePermission } from '@/lib/rbac'
@@ -69,6 +70,7 @@ export async function assignOwner(
     )
   }
   void fireWebhooks(organizationId, event, serialize(updated))
+  void emailNewOwner({ organizationId, ownerId, assignedBy: auth.userId }, name, updated)
 
   return NextResponse.json({ success: true })
 }
