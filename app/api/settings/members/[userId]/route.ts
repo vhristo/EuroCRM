@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isValidObjectId } from 'mongoose'
+import { emailTakeover } from '@/lib/assignmentEmail'
 import { connectDB } from '@/lib/db'
 import { requireAuth, unauthorizedResponse, type AuthPayload } from '@/lib/auth'
 import { requireTeamAdmin } from '@/lib/team'
@@ -77,11 +78,26 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
   }
 
   // Before the membership goes: if this fails halfway, the admin can simply try again
-  for (const model of [Contact, Deal, Lead, Activity]) {
-    await model.updateMany({ organizationId, ownerId: userId }, { $set: { ownerId: transferTo } })
+  const counts = { Contact: 0, Deal: 0, Lead: 0, Activity: 0 }
+  for (const [name, model] of [
+    ['Contact', Contact],
+    ['Deal', Deal],
+    ['Lead', Lead],
+    ['Activity', Activity],
+  ] as const) {
+    const { modifiedCount } = await model.updateMany(
+      { organizationId, ownerId: userId },
+      { $set: { ownerId: transferTo } }
+    )
+    counts[name] = modifiedCount
   }
   await transferWorkflowOwner(organizationId, userId, transferTo)
   await Membership.deleteOne({ userId, organizationId })
+  void emailTakeover(
+    { organizationId, ownerId: transferTo, assignedBy: auth.userId },
+    userId,
+    counts
+  )
 
   return NextResponse.json({ success: true })
 }

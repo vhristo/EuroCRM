@@ -180,7 +180,7 @@ Only these fields can be updated; anything else is rejected when the workflow is
 
 ### `assign_owner`
 
-Reassigns the entity to a different user.
+Reassigns the entity to a different user, who is [told by email](../auth.md). If it already belongs to them, nothing happens.
 
 | Config Field | Type | Required | Description |
 |---|---|---|---|

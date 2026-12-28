@@ -293,6 +293,7 @@ Three roles are available:
 - **Emails** have a sender instead of an owner: sales reps see the emails they sent themselves.
 - **Links:** a deal, activity or email can only be linked to a contact or deal that the user can open. A link that is already there can stay when the record is edited.
 - **Handing over:** `PUT /api/contacts/:id/owner`, and the same for deals and leads, gives a record to a colleague (`{ ownerId }`). Activities on it that belong to the previous owner move along. A contact and its deals are handed over separately.
+- **Emails to new owners:** whoever gets a record from a colleague or an automation is told by email, with a link. Whoever takes over from a removed member gets one email with the numbers. This needs the mail server from **Settings**; nobody is told about what they did themselves. Each person gets at most 30 of these emails per hour from each app server; the rest are left out. They are not listed on the Email page.
 - **API keys** have their own permissions and are not limited to one owner.
 
 The matrix is in `lib/permissions.ts`. Routes use `requirePermission()` and `applyOwnerFilter()` from `lib/rbac.ts`; the interface hides actions with `usePermission()`:
