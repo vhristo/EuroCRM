@@ -10,7 +10,8 @@
     "type-check": "tsc --noEmit",
     "test:e2e": "node tests/e2e/run.mjs",
     "verify": "bash scripts/verify/multi-company.sh",
-    "verify:ui": "node scripts/verify/ui.mjs"
+    "verify:ui": "node scripts/verify/ui.mjs",
+    "verify:docker": "bash scripts/verify/docker.sh"
   },
   "dependencies": {
     "@emotion/cache": "^11.13.1",
