@@ -141,6 +141,8 @@ test('in the browser: from the sign-in page to the new password', async (t) => {
   await page.goto(`${app.url}/login`)
   await browser.screenshot('login')
   await page.getByRole('link', { name: 'Forgot password?' }).click()
+  // The sign-in page has an email field too, and stays until the next page is ready
+  await page.getByText('Forgot your password?').waitFor()
   await page.getByLabel('Email').fill(company.email)
   await browser.screenshot('forgot-password')
   await page.getByRole('button', { name: 'Send link' }).click()
