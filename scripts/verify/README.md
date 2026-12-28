@@ -12,6 +12,7 @@ revocation) only means anything against a real database.
 | `pnpm verify` | 70 assertions over the HTTP API |
 | `pnpm verify:ui` | 18 assertions through a real browser |
 | `pnpm verify:docker` | The production images and `docker-compose.yml`, see [below](#the-docker-setup) |
+| `pnpm verify:image NEW [OLD]` | One image on its own, as people use it from Docker Hub: a new installation, or an update from an older image |
 
 ## Running them
 
