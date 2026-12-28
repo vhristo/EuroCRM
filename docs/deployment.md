@@ -143,6 +143,7 @@ The production setup includes [Caddy](https://caddyserver.com) as a reverse prox
 | `app` | `eurocrm-app` | 3000 (this machine only) | Next.js production build |
 | `mongo` | `eurocrm-mongo` | 27017 (internal only) | MongoDB 9 |
 | `caddy` | `eurocrm-caddy` | 80, 443 | Reverse proxy with automatic HTTPS |
+| `backup` | `eurocrm-backup` | — | Copies the database every day, see [Backups](./backups.md) |
 
 Traffic flows: browser → caddy:443 → app:3000
 
@@ -166,7 +167,7 @@ Browsers remember for a year that the domain uses HTTPS, so do not go back to ht
 
 **Without a domain**, Caddy serves plain http on port 80. That only works properly on `localhost`: on any other address, browsers drop the session cookie, so people are signed out when they reload the page.
 
-**If something else already provides HTTPS** and uses these ports, start only the app with `docker compose up --build -d app`, forward to `127.0.0.1:3000`, and set `NEXT_PUBLIC_APP_URL` instead of `DOMAIN`. Your proxy must set `X-Forwarded-For` to the visitor's address: the [limit on wrong passwords](./auth.md#wrong-passwords) depends on it. The included Caddyfile is not made for another service in front of it, such as a CDN: all visitors would then count as one, and share the limit.
+**If something else already provides HTTPS** and uses these ports, leave out Caddy with `docker compose up --build -d app backup`, forward to `127.0.0.1:3000`, and set `NEXT_PUBLIC_APP_URL` instead of `DOMAIN`. Your proxy must set `X-Forwarded-For` to the visitor's address: the [limit on wrong passwords](./auth.md#wrong-passwords) depends on it. The included Caddyfile is not made for another service in front of it, such as a CDN: all visitors would then count as one, and share the limit.
 
 The configuration is in `docker/Caddyfile`.
 
@@ -178,7 +179,15 @@ Campaigns are sent by a background worker inside the `app` process, so there is 
 
 MongoDB 9 refuses to start on a data volume created by version 7: the data must pass through 8.0 first. New installations can skip this.
 
-Take a backup before you start (see [MongoDB persistence](#mongodb-persistence)). For the development stack, add `-f docker-compose.dev.yml` to each `docker compose` command and use the container `eurocrm-mongo-dev`.
+Take a backup before you start. An installation that still uses MongoDB 7 has no [daily backups](./backups.md) yet, so do it by hand, and check that the folder `mongo-backup` is not empty:
+
+```bash
+docker exec eurocrm-mongo sh -c 'mongodump --db eurocrm --out /tmp/backup \
+  -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin'
+docker cp eurocrm-mongo:/tmp/backup ./mongo-backup
+```
+
+The commands on this page take the login from the container, so they work when it is only set in `.env`. For the development stack, add `-f docker-compose.dev.yml` to each `docker compose` command and use the container `eurocrm-mongo-dev`.
 
 ```bash
 docker compose stop app
@@ -204,25 +213,9 @@ docker exec eurocrm-mongo sh -c 'mongosh --quiet \
 
 ### MongoDB persistence
 
-MongoDB data is stored in a named volume `mongo_data` which persists across container restarts. To back up:
+MongoDB data is stored in a named volume `mongo_data` which persists across container restarts. `docker compose down -v` deletes it.
 
-```bash
-docker exec eurocrm-mongo sh -c 'mongodump --db eurocrm --out /tmp/backup \
-  -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin'
-docker cp eurocrm-mongo:/tmp/backup ./mongo-backup
-```
-
-The commands on this page take the login from the container, so they work when it is only set in `.env`.
-
-To restore, **replacing the current data**:
-
-```bash
-docker compose stop app
-docker cp ./mongo-backup/. eurocrm-mongo:/tmp/restore
-docker exec eurocrm-mongo sh -c 'mongorestore --drop /tmp/restore \
-  -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin'
-docker compose start app
-```
+The database is backed up every day into the folder `backups`. [Backups](./backups.md) explains how to restore one, and how to keep copies somewhere else.
 
 ---
 
@@ -290,7 +283,7 @@ Before going live:
 - [ ] Set `DOMAIN` to turn on [HTTPS](#https), or provide HTTPS another way
 - [ ] Set MongoDB password to something strong (not `changeme`)
 - [ ] Enable MongoDB authentication (`authSource=admin` in connection string)
-- [ ] Set up MongoDB backups
+- [ ] Copy the [backups](./backups.md) to another place, and try to restore one
 - [ ] Review and restrict MongoDB network access (should not be publicly accessible)
 - [ ] Configure SMTP for email sending
 - [ ] Test SMTP with "Test Connection" in Settings → Email
@@ -300,6 +293,9 @@ Before going live:
 ## Updating
 
 ```bash
+# Make a backup
+docker compose exec backup backup now
+
 # Pull latest code
 git pull
 
@@ -336,6 +332,7 @@ docker logs eurocrm-app-dev -f
 
 ## Related
 
+- [Backups](./backups.md) — what is saved, and how to restore it
 - [Authentication](./auth.md) — JWT and encryption key requirements
 - [Email](./features/email.md) — SMTP configuration
 - [Settings](./features/settings.md) — post-deployment configuration

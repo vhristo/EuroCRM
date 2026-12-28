@@ -60,7 +60,7 @@ leaves its account behind — it has no database access to clean up with.
 `pnpm verify:docker` needs only Docker, and the free ports 80, 443 and 3000. It
 builds the production images, starts them with HTTPS for `localhost`, creates an
 account through Caddy, replaces the containers and checks that the data is still
-there. Everything it creates is removed at the end, except Docker's build cache.
+there. Then it makes a backup, changes the data and restores it. Everything it creates is removed at the end, except Docker's build cache.
 
 It has its own database and secrets, and stops with an error if a real
 installation is running on the same machine. It does not cover certificates from

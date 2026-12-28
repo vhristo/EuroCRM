@@ -123,5 +123,67 @@ TOKEN="$(field accessToken)"
 check 'load the contacts' "$(fetch /api/contacts --header "Authorization: Bearer $TOKEN")" 200
 has 'the contact is still there' '"Kept"' "$OUT"
 
+echo '== Backups'
+backup() { compose exec -T backup backup "$@" < /dev/null; }
+# mongo JAVASCRIPT, for what the app has no button for
+mongo() {
+  compose exec -T mongo sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" \
+    -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin eurocrm --eval "$1"' sh "$1" < /dev/null
+}
+status_of() { mongo "print(db.campaigns.findOne({ name: '$1' }).status)" | tail -n 1; }
+check 'there is one for today' "$(backup list | grep -c "^daily-$(date -u +%F).archive.gz")" 1
+check 'only root can read it' \
+  "$(compose exec -T backup sh -c 'stat -c %a /backups/daily-*' < /dev/null)" 600
+mongo 'const campaign = (name, status, days) => ({ name, status, scheduledAt: new Date(Date.now() + days * 864e5) })
+  db.campaigns.insertMany([campaign("running", "sending", -1), campaign("missed", "scheduled", -1), campaign("later", "scheduled", 1)])
+  db.webhookdeliveries.insertOne({ nextAttemptAt: new Date(Date.now() + 864e5) })' > /dev/null
+backup now
+NAME="$(backup list | sed -n 's/^\(manual-.*\)\.archive\.gz.*/\1/p' | tail -n 1)"
+check 'make one by hand' "${NAME%%-*}" manual
+
+fetch /api/contacts --header "Authorization: Bearer $TOKEN" > /dev/null
+CONTACT="$(grep -oE '"_?id":"[0-9a-f]{24}"' "$OUT" | head -n 1 | grep -oE '[0-9a-f]{24}')"
+check 'delete the contact' \
+  "$(fetch "/api/contacts/$CONTACT" --request DELETE --header "Authorization: Bearer $TOKEN")" 200
+check 'create another one' "$(send /api/contacts '{"firstName":"Newer","lastName":"Contact"}' "$TOKEN")" 201
+mongo 'db.notInTheBackup.insertOne({})' > /dev/null
+backup restore "$NAME" > "$OUT" 2>&1
+check 'no restore while the app is running' "$?" 1
+has 'it says why' 'docker compose stop app' "$OUT"
+compose stop app > /dev/null 2>&1
+compose exec -T backup sh -c "head -c 1000 /backups/$NAME.archive.gz > /backups/damaged.archive.gz" < /dev/null
+backup restore damaged > "$OUT" 2>&1
+check 'no restore of a damaged file' "$?" 1
+has 'nothing was changed' 'nothing was changed' "$OUT"
+backup restore "$NAME"
+check 'restore' "$?" 0
+check 'running campaigns are paused' "$(status_of running)" paused
+check 'campaigns that were due become drafts' "$(status_of missed)" draft
+check 'later campaigns stay scheduled' "$(status_of later)" scheduled
+check 'no webhook is sent again' \
+  "$(mongo 'print(db.webhookdeliveries.countDocuments({ nextAttemptAt: { $exists: true } }))' | tail -n 1)" 0
+check 'nothing newer is left' \
+  "$(mongo 'print(db.getCollectionNames().includes("notInTheBackup"))' | tail -n 1)" false
+check 'the indexes are back' \
+  "$(mongo 'print(db.users.getIndexes().some(({ key, unique }) => key.email && unique))' | tail -n 1)" true
+compose start app > /dev/null 2>&1
+wait_for_https
+check 'sign in after the restore' "$(send /api/auth/login "$ACCOUNT}")" 200
+TOKEN="$(field accessToken)"
+fetch /api/contacts --header "Authorization: Bearer $TOKEN" > /dev/null
+has 'the deleted contact is back' '"Kept"' "$OUT"
+check 'the newer contact is gone' "$(grep -c '"Newer"' "$OUT")" 0
+check 'the data from before the restore was saved' "$(backup list | grep -c '^before-restore-')" 1
+
+# As if today's was not made yet, with fifteen older ones
+compose exec -T backup sh -c 'mv /backups/daily-*.archive.gz /backups/daily-2020-01-10.archive.gz
+  for day in $(seq 11 24); do touch "/backups/daily-2020-01-$day.archive.gz"; done' < /dev/null
+compose restart backup > /dev/null 2>&1
+for _ in $(seq 30); do backup list | grep -q "^daily-$(date -u +%F)" && break; sleep 1; done
+sleep 1
+check 'fourteen daily ones are kept' "$(backup list | grep -c '^daily-')" 14
+check 'the oldest are removed' "$(backup list | grep -cE '^daily-2020-01-1[01]')" 0
+check 'the ones made by hand stay' "$(backup list | grep -c "^$NAME")" 1
+
 echo
 if [ "$failed" -eq 0 ]; then echo 'All Docker checks passed.'; else echo "$failed failed."; exit 1; fi

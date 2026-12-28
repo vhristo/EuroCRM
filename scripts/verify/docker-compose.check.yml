@@ -1,8 +1,14 @@
 # Used by docker.sh on top of docker-compose.yml. Some of GitHub's machines run a
 # proxy of their own on 127.0.0.2:443, so port 443 is not free on all addresses.
 services:
+  backup:
+    volumes: !override
+      - backup_data:/backups
   caddy:
     ports: !override
       - '127.0.0.1:80:80'
       - '127.0.0.1:443:443'
       - '127.0.0.1:443:443/udp'
+
+volumes:
+  backup_data:

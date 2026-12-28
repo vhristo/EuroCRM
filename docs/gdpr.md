@@ -154,7 +154,8 @@ Records count as the person's when they are linked to the contact, or when they 
 - **Other contacts with the same address.** They are separate records. The response reports how many there are (`sameAddressContacts`) so they can be erased too.
 - **Free text in other words.** Only the person's name, addresses and phone number are recognised, and only in linked deals and activities. Check their notes by hand.
 - **Contacts that were already deleted.** Erasure needs the contact, so erase instead of deleting.
-- **Backups, and systems that received the data** through webhooks, the API or exports.
+- **Backups.** The [daily ones](./backups.md) are removed after 14 days by default, those made by hand and before a restore only when you delete them. After restoring a backup, repeat the erasures made since.
+- **Systems that received the data** through webhooks, the API or exports.
 
 ### Repeating an erasure
 
