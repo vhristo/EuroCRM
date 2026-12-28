@@ -111,6 +111,20 @@ Changing the password (`PUT /api/settings/profile`) signs the user out everywher
 
 Tokens carry the `sessionVersion` they were issued for. A token with an older version cannot start a new session, so switching or creating an organization returns 401 and the client refreshes first. Access tokens are not checked against the database on other requests, so one issued before the change can still read and write data until it expires (15 minutes by default).
 
+### Forgotten passwords
+
+```
+POST /api/auth/forgot-password   { email }
+POST /api/auth/reset-password    { token, password }
+```
+
+The first emails a link to `/reset-password/:token`. It needs the [mail server for accounts](./deployment.md#mail-server-for-accounts); without it, the route answers 503 and the sign-in page does not offer it.
+
+- The answer is the same, and takes the same time, whether or not there is an account.
+- A link works once and for one hour. Only a hash of its token is stored (`PasswordReset`).
+- An account gets at most three links per hour. Older ones stay valid until one is used, so asking for new ones cannot lock somebody out.
+- A new password ends every session, as above, and makes all other links invalid. So does changing the password in the settings.
+
 ---
 
 ## Logout
@@ -313,7 +327,7 @@ A changed role takes effect when the access token is renewed, after 15 minutes a
 
 The Next.js proxy (`proxy.ts`, called middleware before Next.js 16) checks authentication before a request reaches a route:
 
-- `/login` and `/register` are public (no auth required)
+- `/login`, `/register`, `/forgot-password` and `/reset-password/*` are public (no auth required)
 - `/api/auth/*` routes are public
 - `/api/public/*` routes are public (web forms)
 - `/api/email/track/*` routes are public (tracking pixels and redirects)

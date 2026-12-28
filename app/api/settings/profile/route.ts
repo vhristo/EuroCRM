@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import { connectDB } from '@/lib/db'
 import { requireAuth, unauthorizedResponse } from '@/lib/auth'
+import { cancelPasswordResets } from '@/lib/passwordReset'
 import { issueSession, resolveActiveMembership, setRefreshCookie } from '@/lib/session'
 import User from '@/models/User'
 
@@ -50,6 +51,8 @@ export async function PUT(req: NextRequest) {
       { returnDocument: 'after' }
     )
     if (!updated) return NextResponse.json({ error: 'Current password is incorrect' }, { status: 400 })
+
+    await cancelPasswordResets(auth.userId)
 
     // Then starts a new one for this browser. Its old refresh token cannot be kept
     // instead: the cookie is limited to /api/auth and is not sent here.

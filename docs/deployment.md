@@ -42,6 +42,19 @@ All variables must be set before starting the application. Copy `.env.example` t
 
 If `ENCRYPTION_KEY` is not set, the application will start but creating or using email configurations will fail at runtime.
 
+### Mail server for accounts
+
+EuroCRM needs a mail server of its own for **Forgot password?**. Without it, that link is hidden, and people who forget their password cannot get back in.
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `SMTP_HOST` | For password links | — | The mail server, such as `smtp.example.com` |
+| `SMTP_PORT` | No | `587` | `465` encrypts the connection from the start. On other ports it is encrypted if the server offers it |
+| `SMTP_USER`, `SMTP_PASS` | If the server asks for them | — | The login |
+| `SMTP_FROM` | For password links | — | The sender, such as `EuroCRM <no-reply@example.com>` |
+
+The mail servers that companies enter in **Settings** are not used for this. An account can belong to several companies, and the admin of one could read the link in the emails it sends.
+
 ---
 
 ## Generating Secrets
