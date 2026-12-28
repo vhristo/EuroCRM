@@ -4,6 +4,7 @@ import { connectDB } from '@/lib/db'
 import { requireAuth, unauthorizedResponse, type AuthPayload } from '@/lib/auth'
 import { requireTeamAdmin } from '@/lib/team'
 import { RemoveMemberSchema, UpdateMemberSchema } from '@/lib/validators/teamSchema'
+import { transferWorkflowOwner } from '@/lib/workflows/transferOwner'
 import Activity from '@/models/Activity'
 import Contact from '@/models/Contact'
 import Deal from '@/models/Deal'
@@ -79,6 +80,7 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
   for (const model of [Contact, Deal, Lead, Activity]) {
     await model.updateMany({ organizationId, ownerId: userId }, { $set: { ownerId: transferTo } })
   }
+  await transferWorkflowOwner(organizationId, userId, transferTo)
   await Membership.deleteOne({ userId, organizationId })
 
   return NextResponse.json({ success: true })

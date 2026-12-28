@@ -35,8 +35,8 @@ export const teamApi = baseApi.injectEndpoints({
         url: `/settings/members/${userId}?transferTo=${transferTo}`,
         method: 'DELETE',
       }),
-      // Their records have a new owner
-      invalidatesTags: ['Member', ...RECORD_LISTS],
+      // Their records have a new owner, also in automations
+      invalidatesTags: ['Member', 'Workflow', ...RECORD_LISTS],
     }),
 
     assignOwner: builder.mutation<

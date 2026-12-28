@@ -190,7 +190,8 @@ POST   /api/public/invitations/:token              accept
 - These routes read the caller's role from the database, not from the token. Otherwise
   an admin who was just removed could invite themselves again.
 - Removing a member needs `transferTo`: the member who takes over the contacts,
-  deals, leads and activities. API keys and automations they created keep working.
+  deals, leads and activities, and takes their place in automations that assign
+  or check the owner. API keys and automations they created keep working.
 
 ### When a membership is revoked
 

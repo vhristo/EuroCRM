@@ -243,6 +243,51 @@ describe('managing the team', () => {
     assert.equal((await membersOf(company)).length, 2)
   })
 
+  test('whoever takes over the records takes the place in automations too', async () => {
+    const company = await createCompany(context)
+    const leaver = await addMember(context, company, 'sales_rep')
+    const heir = await addMember(context, company, 'sales_rep')
+    const [admin, from, to] = [company, leaver, heir].map(({ userId }) => String(userId))
+    const workflow = (first, second) => ({
+      name: 'W', trigger: 'lead_created', active: true,
+      conditions: [
+        { field: 'ownerId', operator: 'equals', value: first },
+        { field: 'ownerId', operator: 'not_equals', value: second },
+        { field: 'name', operator: 'not_equals', value: from },
+      ],
+      actions: [
+        { type: 'add_tag', config: { tag: from } },
+        { type: 'assign_owner', config: { ownerId: first } },
+        { type: 'create_activity', config: { type: 'call', subject: 'S', ownerId: first } },
+        { type: 'assign_owner', config: { ownerId: second } },
+      ],
+    })
+    const { id } = await company.create('/api/workflows', workflow(from, admin))
+    const untouched = await company.create('/api/workflows', workflow(admin, admin))
+
+    // The same person can be in two companies
+    const other = await createCompany(context)
+    await context.db.collection('memberships').insertOne({
+      userId: leaver.userId, organizationId: other.organizationId, role: 'sales_rep',
+    })
+    const elsewhere = await other.create('/api/workflows', workflow(from, String(other.userId)))
+
+    const removed = await company.api(
+      'DELETE', `/api/settings/members/${from}?transferTo=${to}`
+    )
+    assert.equal(removed.status, 200)
+    const load = async ({ api }, workflowId) => {
+      const { conditions, actions } = (await api('GET', `/api/workflows/${workflowId}`)).body
+      return { conditions, actions }
+    }
+    const expected = ({ conditions, actions }) => ({ conditions, actions })
+    assert.deepEqual(await load(company, id), expected(workflow(to, admin)))
+    assert.deepEqual(await load(company, untouched.id), expected(workflow(admin, admin)))
+    assert.deepEqual(
+      await load(other, elsewhere.id), expected(workflow(from, String(other.userId)))
+    )
+  })
+
   test('an admin who was removed cannot use their old token to come back', async () => {
     const company = await createCompany(context)
     const second = await addMember(context, company, 'admin')
