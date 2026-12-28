@@ -11,7 +11,8 @@
     "test:e2e": "node tests/e2e/run.mjs",
     "verify": "bash scripts/verify/multi-company.sh",
     "verify:ui": "node scripts/verify/ui.mjs",
-    "verify:docker": "bash scripts/verify/docker.sh"
+    "verify:docker": "bash scripts/verify/docker.sh",
+    "verify:image": "bash scripts/verify/image.sh"
   },
   "dependencies": {
     "@emotion/cache": "^11.13.1",

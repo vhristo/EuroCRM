@@ -1,0 +1,125 @@
+# Publishes the image to Docker Hub when a version tag such as v0.4.0 is pushed.
+# See docs/releasing.md. On pull requests that change this, it only builds and tests.
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - docker/Dockerfile
+      - scripts/verify/image.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: vhristo/eurocrm
+  # Without the v. Not a version on pull requests, where it is only a label.
+  VERSION: ${{ github.event_name == 'push' && github.ref_name || 'v0.0.0' }}
+
+jobs:
+  # What would make the release fail at the end, before the long part
+  check:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: The version is new and from main
+        env:
+          HAS_TOKEN: ${{ secrets.DOCKERHUB_TOKEN != '' }}
+        run: |
+          if [ "$HAS_TOKEN" != true ]; then
+            echo '::error::The secret DOCKERHUB_TOKEN is missing, see docs/releasing.md'; exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo '::error::This commit is not on main'; exit 1
+          fi
+          status="$(curl --silent --max-time 30 --output /dev/null --write-out '%{http_code}' \
+            "https://hub.docker.com/v2/repositories/$IMAGE/tags/${VERSION#v}")"
+          if [ "$status" != 404 ]; then
+            echo "::error::${VERSION#v} is already on Docker Hub, or it did not answer ($status)"; exit 1
+          fi
+
+  test:
+    needs: check
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: test
+    # Pull requests skip the two jobs above, because CI runs on its own there
+    if: ${{ !cancelled() && !failure() }}
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    outputs:
+      amd64: ${{ steps.push.outputs.amd64 }}
+      arm64: ${{ steps.push.outputs.arm64 }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          docker buildx create --use
+          cat > "$RUNNER_TEMP/build.sh" <<'EOF'
+          docker buildx build --file docker/Dockerfile \
+            --label "org.opencontainers.image.version=${VERSION#v}" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.licenses=MIT "$@" .
+          EOF
+          bash "$RUNNER_TEMP/build.sh" --load --tag eurocrm:new
+      - name: Test a new installation
+        run: bash scripts/verify/image.sh eurocrm:new
+      - name: Test an update from the latest version
+        # Older versions were only published for amd64
+        if: matrix.arch == 'amd64'
+        run: bash scripts/verify/image.sh eurocrm:new "$IMAGE:latest"
+      - name: Push without a tag
+        id: push
+        if: github.event_name == 'push'
+        env:
+          TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          echo "$TOKEN" | docker login --username "${IMAGE%/*}" --password-stdin
+          # The same build again, from the cache
+          bash "$RUNNER_TEMP/build.sh" --metadata-file "$RUNNER_TEMP/pushed.json" \
+            --output "type=image,name=$IMAGE,push-by-digest=true,name-canonical=true,push=true"
+          echo "$ARCH=$(jq --raw-output '."containerimage.digest"' "$RUNNER_TEMP/pushed.json")" >> "$GITHUB_OUTPUT"
+
+  # Only once both work, so that nobody gets half of a version
+  publish:
+    needs: build
+    if: ${{ !cancelled() && !failure() && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Give them the version and "latest"
+        env:
+          TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          AMD64: ${{ needs.build.outputs.amd64 }}
+          ARM64: ${{ needs.build.outputs.arm64 }}
+        run: |
+          echo "$TOKEN" | docker login --username "${IMAGE%/*}" --password-stdin
+          docker buildx imagetools create --tag "$IMAGE:${VERSION#v}" --tag "$IMAGE:latest" \
+            "$IMAGE@${AMD64:?}" "$IMAGE@${ARM64:?}"
+          docker buildx imagetools inspect "$IMAGE:${VERSION#v}" | tee "$RUNNER_TEMP/image.txt"
+          grep --quiet linux/amd64 "$RUNNER_TEMP/image.txt"
+          grep --quiet linux/arm64 "$RUNNER_TEMP/image.txt"
