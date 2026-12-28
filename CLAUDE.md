@@ -382,6 +382,13 @@ JWT_SECRET=your_jwt_secret_min_32_chars
 JWT_REFRESH_SECRET=your_refresh_secret_min_32_chars
 JWT_ACCESS_EXPIRY=15m
 JWT_REFRESH_EXPIRY=7d
+
+# Mail server for "Forgot password?", optional
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASS=
+SMTP_FROM=
 ```
 
 ---

@@ -20,7 +20,7 @@ export function getFreePort() {
 }
 
 /** Starts the production server, the same way the Docker image does. */
-export async function startApp({ mongoUri }) {
+export async function startApp({ mongoUri, env = {} }) {
   const port = await getFreePort()
   const app = {
     // Not 127.0.0.1: browsers accept the Secure session cookie over http only for localhost
@@ -42,6 +42,7 @@ export async function startApp({ mongoUri }) {
           JWT_SECRET: 'e2e_jwt_secret_with_at_least_32_characters',
           JWT_REFRESH_SECRET: 'e2e_refresh_secret_with_at_least_32_chars',
           ENCRYPTION_KEY: 'e2e_encryption_key_32_characters',
+          ...env,
         },
       })
       running.add(child)
