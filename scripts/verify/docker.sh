@@ -20,7 +20,10 @@ JWT_SECRET="$(openssl rand -hex 32)"
 JWT_REFRESH_SECRET="$(openssl rand -hex 32)"
 ENCRYPTION_KEY="$(openssl rand -hex 16)" # 32 characters
 
-compose() { docker compose --project-name eurocrm-check --env-file /dev/null --file docker-compose.yml "$@"; }
+compose() {
+  docker compose --project-name eurocrm-check --env-file /dev/null \
+    --file docker-compose.yml --file scripts/verify/docker-compose.check.yml "$@"
+}
 
 TMP="$(mktemp -d)"
 OUT="$TMP/out"; HEAD="$TMP/headers"; JAR="$TMP/cookies"; CA="$TMP/ca.crt"
@@ -58,22 +61,6 @@ send() {
 # The first text field with this name in the last answer
 field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p" "$OUT" | head -n 1; }
 
-# start [compose options] — tries again only if another program has one of the ports.
-# That has happened on GitHub's machines, and a new run was fine.
-start() {
-  for attempt in 1 2 3 4; do
-    compose up --detach --wait --wait-timeout 120 "$@" 2>&1 | tee "$TMP/up"
-    [ "${PIPESTATUS[0]}" -eq 0 ] && return
-    grep -q 'address already in use' "$TMP/up" || return 1
-    echo "  A port is in use (attempt $attempt of 4). Programs that listen on 80, 443 or 3000:"
-    if command -v ss > /dev/null; then
-      sudo -n ss -Hltnp '( sport = :80 or sport = :443 or sport = :3000 )'
-    fi
-    [ "$attempt" -lt 4 ] && sleep 10
-  done
-  return 1
-}
-
 wait_for_https() {
   # Caddy signs the certificate for localhost itself
   for _ in $(seq 60); do
@@ -84,9 +71,14 @@ wait_for_https() {
   stop 'the app did not answer over https within a minute'
 }
 
+if command -v ss > /dev/null; then
+  echo '== Programs already on ports 80, 443 and 3000'
+  sudo -n ss -Hltnp '( sport = :80 or sport = :443 or sport = :3000 )'
+fi
+
 echo '== Build and start'
 compose build || stop 'the images could not be built'
-start || stop 'the containers did not start'
+compose up --detach --wait --wait-timeout 120 || stop 'the containers did not start'
 wait_for_https
 echo '  PASS  started'
 
@@ -124,7 +116,7 @@ check 'the app is reachable only from this machine, or through Caddy' \
   "$(compose port app 3000)" 127.0.0.1:3000
 
 echo '== After replacing the containers, as in an update'
-start --force-recreate || stop 'the containers did not start again'
+compose up --detach --wait --wait-timeout 120 --force-recreate || stop 'the containers did not start again'
 wait_for_https
 check 'sign in' "$(send /api/auth/login "$ACCOUNT}")" 200
 TOKEN="$(field accessToken)"
