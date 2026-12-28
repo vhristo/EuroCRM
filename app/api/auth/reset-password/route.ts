@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { forgetWrongPasswords } from '@/lib/checkPassword'
 import { resetPassword } from '@/lib/passwordReset'
 import { ResetPasswordSchema } from '@/lib/validators/authSchema'
 
@@ -10,7 +11,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 })
   }
   try {
-    if (await resetPassword(parsed.data.token, parsed.data.password)) {
+    const email = await resetPassword(parsed.data.token, parsed.data.password)
+    if (email) {
+      // They can sign in right away, also after many wrong guesses
+      await forgetWrongPasswords(req.headers, email)
       return NextResponse.json({ success: true })
     }
     return NextResponse.json(

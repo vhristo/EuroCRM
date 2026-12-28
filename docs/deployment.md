@@ -166,7 +166,7 @@ Browsers remember for a year that the domain uses HTTPS, so do not go back to ht
 
 **Without a domain**, Caddy serves plain http on port 80. That only works properly on `localhost`: on any other address, browsers drop the session cookie, so people are signed out when they reload the page.
 
-**If something else already provides HTTPS** and uses these ports, start only the app with `docker compose up --build -d app`, forward to `127.0.0.1:3000`, and set `NEXT_PUBLIC_APP_URL` instead of `DOMAIN`. Your proxy must set `X-Forwarded-For` to the visitor's address.
+**If something else already provides HTTPS** and uses these ports, start only the app with `docker compose up --build -d app`, forward to `127.0.0.1:3000`, and set `NEXT_PUBLIC_APP_URL` instead of `DOMAIN`. Your proxy must set `X-Forwarded-For` to the visitor's address: the [limit on wrong passwords](./auth.md#wrong-passwords) depends on it. The included Caddyfile is not made for another service in front of it, such as a CDN: all visitors would then count as one, and share the limit.
 
 The configuration is in `docker/Caddyfile`.
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
+import { checkPassword, tooManyAttemptsResponse } from '@/lib/checkPassword'
 import { connectDB } from '@/lib/db'
 import {
   buildSessionResponse,
@@ -64,7 +65,12 @@ export async function POST(req: NextRequest, context: RouteContext) {
       if (!parsed.success) {
         return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 })
       }
-      if (!(await bcrypt.compare(parsed.data.password, user.passwordHash))) {
+      const { password } = parsed.data
+      const checked = await checkPassword(req.headers, email, password, user.passwordHash)
+      if (!checked.ok && checked.retryAfterSeconds) {
+        return tooManyAttemptsResponse(checked.retryAfterSeconds)
+      }
+      if (!checked.ok) {
         return NextResponse.json({ error: 'The password is not correct' }, { status: 401 })
       }
       // An account from before memberships existed gets the one for its own company

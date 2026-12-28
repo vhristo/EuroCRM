@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
+import { checkPassword, tooManyAttemptsResponse } from '@/lib/checkPassword'
 import { connectDB } from '@/lib/db'
 import { requireAuth, unauthorizedResponse } from '@/lib/auth'
 import { cancelPasswordResets } from '@/lib/passwordReset'
@@ -34,8 +35,12 @@ export async function PUT(req: NextRequest) {
     const user = await User.findOne({ _id: auth.userId })
     if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 })
 
-    const valid = await bcrypt.compare(passwordParsed.data.currentPassword, user.passwordHash)
-    if (!valid) return NextResponse.json({ error: 'Current password is incorrect' }, { status: 400 })
+    const { currentPassword } = passwordParsed.data
+    const checked = await checkPassword(req.headers, user.email, currentPassword, user.passwordHash)
+    if (!checked.ok && checked.retryAfterSeconds) {
+      return tooManyAttemptsResponse(checked.retryAfterSeconds)
+    }
+    if (!checked.ok) return NextResponse.json({ error: 'Current password is incorrect' }, { status: 400 })
 
     // Ends every session, in the same write as the new password. Matching on the
     // old hash makes the slower of two simultaneous changes fail.

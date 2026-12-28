@@ -111,6 +111,22 @@ Changing the password (`PUT /api/settings/profile`) signs the user out everywher
 
 Tokens carry the `sessionVersion` they were issued for. A token with an older version cannot start a new session, so switching or creating an organization returns 401 and the client refreshes first. Access tokens are not checked against the database on other requests, so one issued before the change can still read and write data until it expires (15 minutes by default).
 
+### Wrong passwords
+
+After too many wrong passwords within 15 minutes, further attempts get `429` with `code: "TOO_MANY_ATTEMPTS"` and a `Retry-After` header, even with the right password. The 15 minutes start with the first wrong one, and attempts that are turned away do not make them longer.
+
+| Counted for | Limit | Against |
+|---|---|---|
+| One visitor and one account | 10 | Guessing one person's password |
+| One visitor, all accounts | 50 | Trying common passwords on many people |
+| One account, all visitors | 50 | Guessing from many computers at once |
+
+- This covers every place that asks for a password: signing in, changing the password, and accepting an invitation with an existing account. They all use `checkPassword()` from `lib/checkPassword.ts`; a new one must too.
+- An address without an account gets the same answers after the same time.
+- One visitor alone cannot lock somebody else out. Many together can, while they keep going; whoever sets a new password with "Forgot password?" gets a fresh start.
+- A visitor is an IP address, or a /64 network for IPv6. People in one office usually share one. It is the last entry of `X-Forwarded-For`, so a [proxy of your own](./deployment.md#https) has to set that.
+- The numbers are kept in MongoDB (`PasswordAttempts`), so they apply to all app servers together. Emails and IP addresses are only stored as keyed hashes, and are deleted after the 15 minutes.
+
 ### Forgotten passwords
 
 ```

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import bcrypt from 'bcryptjs'
+import { checkPassword, tooManyAttemptsResponse } from '@/lib/checkPassword'
 import { connectDB } from '@/lib/db'
 import { LoginSchema } from '@/lib/validators/authSchema'
 import {
@@ -23,12 +23,11 @@ export async function POST(req: NextRequest) {
     const { email, password } = parsed.data
 
     const user = await User.findOne({ email })
-    if (!user) {
-      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 })
+    const checked = await checkPassword(req.headers, email, password, user?.passwordHash)
+    if (!checked.ok && checked.retryAfterSeconds) {
+      return tooManyAttemptsResponse(checked.retryAfterSeconds)
     }
-
-    const isValid = await bcrypt.compare(password, user.passwordHash)
-    if (!isValid) {
+    if (!user || !checked.ok) {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 })
     }
 
