@@ -84,9 +84,11 @@ eurocrm/
 │   │       ├── revenue-forecast/route.ts
 │   │       └── leaderboard/route.ts
 │   ├── layout.tsx                   # Root layout — StoreProvider + MUI ThemeProvider
+│   ├── theme.ts                     # Colours, font (Inter, served by the app) and MUI styles
 │   └── providers.tsx
 ├── components/
 │   ├── layout/
+│   │   ├── Brand.tsx                # Logo and name
 │   │   ├── Sidebar.tsx
 │   │   ├── TopBar.tsx
 │   │   └── PageHeader.tsx
@@ -146,6 +148,7 @@ eurocrm/
 │   └── api.ts
 ├── hooks/
 │   ├── useAuth.ts
+│   ├── useStageNames.ts             # Deals store a stage id: show its name
 │   └── useDebounce.ts
 ├── utils/
 │   ├── formatters.ts                # formatCurrency, formatDate

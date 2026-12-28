@@ -118,7 +118,7 @@ export default function WebFormEditorPage() {
   }
 
   return (
-    <Box className="flex flex-col h-full p-6 gap-4">
+    <Box className="flex flex-col h-full gap-4">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>

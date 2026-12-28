@@ -156,10 +156,10 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="p-6">
+    <div>
       <PageHeader title="Settings" />
 
-      <Box sx={{ borderBottom: 1, borderColor: 'divider', mt: 2 }}>
+      <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
         <Tabs
           value={activeIndex}
           onChange={(_e, v: number) => setActiveTab(tabs[v])}

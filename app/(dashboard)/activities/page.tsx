@@ -54,14 +54,14 @@ export default function ActivitiesPage() {
   }
 
   return (
-    <div className="p-6">
+    <div>
       <PageHeader
         title="Activities"
         actionLabel="Add Activity"
         onAction={() => setCreateOpen(true)}
       />
 
-      <div className="mt-4 mb-4">
+      <div className="mb-4">
         <ToggleButtonGroup
           value={filter}
           exclusive

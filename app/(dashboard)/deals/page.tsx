@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   Box,
@@ -12,6 +12,7 @@ import type { GridColDef, GridPaginationModel, GridRowParams } from '@mui/x-data
 import PageHeader from '@/components/layout/PageHeader'
 import { DataTable } from '@/components/shared/DataTable'
 import { useGetDealsQuery } from '@/store/api/dealsApi'
+import { useStageNames } from '@/hooks/useStageNames'
 import { formatCurrency, formatDate } from '@/utils/formatters'
 
 const STATUS_OPTIONS = [
@@ -29,7 +30,7 @@ const STATUS_COLORS: Record<string, 'default' | 'info' | 'success' | 'error'> = 
   lost: 'error',
 }
 
-const columns: GridColDef[] = [
+const getColumns = (stageName: (stage: string) => string): GridColDef[] => [
   {
     field: 'title',
     headerName: 'Title',
@@ -48,6 +49,7 @@ const columns: GridColDef[] = [
     headerName: 'Stage',
     flex: 1,
     minWidth: 140,
+    renderCell: (params) => stageName(params.value as string),
   },
   {
     field: 'status',
@@ -92,6 +94,8 @@ const columns: GridColDef[] = [
 
 export default function DealsPage() {
   const router = useRouter()
+  const { stageName } = useStageNames()
+  const columns = useMemo(() => getColumns(stageName), [stageName])
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('')
   const [paginationModel, setPaginationModel] = useState<GridPaginationModel>({
     page: 0,
@@ -111,11 +115,11 @@ export default function DealsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div>
       <PageHeader title="Deals" />
 
       {/* Status filter */}
-      <Box>
+      <Box className="mb-4">
         <ToggleButtonGroup
           value={statusFilter}
           exclusive

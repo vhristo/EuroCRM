@@ -395,7 +395,6 @@ export default function ApiKeyManager() {
         pageSizeOptions={[10, 25]}
         initialState={{ pagination: { paginationModel: { pageSize: 10 } } }}
         disableRowSelectionOnClick
-        sx={{ border: 'none' }}
       />
 
       <CreateApiKeyDialog

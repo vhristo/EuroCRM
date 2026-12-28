@@ -33,14 +33,12 @@ export default function DealCard({ deal, index, contactName, onClick }: DealCard
             onClick={() => onClick?.(deal)}
             sx={{
               mb: 1,
-              borderLeft: isRotten ? '3px solid' : '3px solid transparent',
-              borderLeftColor: isRotten ? 'error.main' : 'transparent',
+              borderRadius: 2.5,
+              borderColor: isRotten ? 'error.200' : 'divider',
               backgroundColor: isRotten ? 'error.50' : 'background.paper',
-              boxShadow: snapshot.isDragging ? 4 : 1,
-              transition: 'box-shadow 0.15s ease',
-              '&:hover': {
-                boxShadow: 3,
-              },
+              ...(snapshot.isDragging && { boxShadow: 4 }),
+              transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
+              '&:hover': { borderColor: isRotten ? 'error.300' : 'grey.400' },
             }}
           >
             <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
@@ -72,9 +70,9 @@ export default function DealCard({ deal, index, contactName, onClick }: DealCard
               {/* Value */}
               <Typography
                 variant="body2"
-                color="primary.main"
-                fontWeight={700}
-                sx={{ mt: 0.5 }}
+                color="text.secondary"
+                fontWeight={500}
+                sx={{ mt: 0.5, fontVariantNumeric: 'tabular-nums' }}
               >
                 {formatCurrency(deal.value, deal.currency)}
               </Typography>
@@ -96,8 +94,8 @@ export default function DealCard({ deal, index, contactName, onClick }: DealCard
                   label={`${deal.probability}%`}
                   size="small"
                   sx={{
-                    height: 18,
-                    fontSize: '0.65rem',
+                    height: 20,
+                    fontSize: '0.75rem',
                     fontWeight: 600,
                     backgroundColor:
                       deal.probability >= 75

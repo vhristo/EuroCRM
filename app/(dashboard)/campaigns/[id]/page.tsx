@@ -279,7 +279,7 @@ export default function CampaignDetailPage() {
   const canDelete = campaign.status !== 'sending'
 
   return (
-    <div className="flex flex-col gap-4 p-6">
+    <div className="flex flex-col gap-4">
       {/* Back + title row */}
       <Box display="flex" alignItems="center" gap={2} flexWrap="wrap">
         <Button
@@ -549,14 +549,7 @@ export default function CampaignDetailPage() {
                 pageSizeOptions={[10, 20, 50]}
                 disableRowSelectionOnClick
                 autoHeight
-                sx={{
-                  border: 'none',
-                  '& .MuiDataGrid-columnHeaders': {
-                    backgroundColor: 'grey.50',
-                    borderBottom: '1px solid',
-                    borderColor: 'divider',
-                  },
-                }}
+                sx={{ border: 'none' }}
               />
             </Box>
           )}

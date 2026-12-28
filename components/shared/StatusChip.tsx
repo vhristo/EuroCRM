@@ -53,7 +53,6 @@ export function StatusChip({
       label={displayLabel}
       color={color}
       size={size}
-      variant="outlined"
     />
   )
 }

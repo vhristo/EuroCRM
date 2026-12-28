@@ -1,7 +1,7 @@
 'use client'
 
 import { Droppable } from '@hello-pangea/dnd'
-import { Box, Typography, Divider, Paper } from '@mui/material'
+import { Box, Typography, Paper } from '@mui/material'
 import type { IPipelineStage } from '@/types/pipeline'
 import type { IDeal } from '@/types/deal'
 import DealCard from './DealCard'
@@ -32,10 +32,8 @@ export default function PipelineColumn({
         flexShrink: 0,
         display: 'flex',
         flexDirection: 'column',
-        backgroundColor: 'grey.50',
-        borderRadius: 2,
-        border: '1px solid',
-        borderColor: 'divider',
+        backgroundColor: 'grey.100',
+        borderRadius: 3,
         maxHeight: '100%',
       }}
     >
@@ -51,10 +49,10 @@ export default function PipelineColumn({
               px: 0.75,
               py: 0.1,
               borderRadius: 10,
-              backgroundColor: 'primary.100',
-              color: 'primary.800',
-              fontSize: '0.7rem',
-              fontWeight: 700,
+              backgroundColor: 'grey.200',
+              color: 'grey.700',
+              fontSize: '0.75rem',
+              fontWeight: 600,
               flexShrink: 0,
             }}
           >
@@ -66,8 +64,6 @@ export default function PipelineColumn({
           {deals.length > 0 ? formatCurrency(totalValue, currency) : '—'}
         </Typography>
       </Box>
-
-      <Divider />
 
       {/* Droppable deal list */}
       <Droppable droppableId={stage.id}>
@@ -81,7 +77,8 @@ export default function PipelineColumn({
               px: 1,
               py: 1,
               minHeight: 80,
-              backgroundColor: snapshot.isDraggingOver ? 'primary.50' : 'transparent',
+              backgroundColor: snapshot.isDraggingOver ? 'primary.100' : 'transparent',
+              borderRadius: 3,
               transition: 'background-color 0.15s ease',
             }}
           >
@@ -99,7 +96,7 @@ export default function PipelineColumn({
             {deals.length === 0 && !snapshot.isDraggingOver && (
               <Typography
                 variant="caption"
-                color="text.disabled"
+                color="text.secondary"
                 sx={{ display: 'block', textAlign: 'center', mt: 2 }}
               >
                 Drop deals here

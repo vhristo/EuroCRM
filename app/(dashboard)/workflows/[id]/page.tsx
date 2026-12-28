@@ -54,7 +54,7 @@ export default function WorkflowDetailPage() {
 
   if (isError || !workflow) {
     return (
-      <Box className="p-6">
+      <Box>
         <Alert severity="error">Workflow not found.</Alert>
         <Button
           component={Link}
@@ -71,7 +71,7 @@ export default function WorkflowDetailPage() {
   return (
     <Box className="flex flex-col h-full">
       {/* Header */}
-      <Box className="flex items-center gap-3 px-6 py-4 border-b border-gray-200">
+      <Box className="flex items-center gap-3 pb-2">
         <Button
           component={Link}
           href="/workflows"
@@ -86,7 +86,7 @@ export default function WorkflowDetailPage() {
       </Box>
 
       {/* Tabs */}
-      <Box sx={{ borderBottom: 1, borderColor: 'divider', px: 6 }}>
+      <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
         <Tabs value={activeTab} onChange={(_, v) => setActiveTab(v)}>
           <Tab label="Configuration" />
           <Tab label="Execution Log" />
@@ -94,7 +94,7 @@ export default function WorkflowDetailPage() {
       </Box>
 
       {/* Content */}
-      <Box className="flex-1 p-6 overflow-auto">
+      <Box className="flex-1 pt-6">
         {activeTab === 0 && (
           <Box sx={{ maxWidth: 800 }}>
             {!canWrite && (

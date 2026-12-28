@@ -174,10 +174,10 @@ export default function LeadsPage() {
   ]
 
   return (
-    <div className="p-6">
+    <div>
       <PageHeader title="Leads" actionLabel="Add Lead" onAction={() => setIsCreating(true)} />
 
-      <Card className="mt-4">
+      <Card>
         <CardContent>
           <div className="flex gap-4 mb-4">
             <TextField

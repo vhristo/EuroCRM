@@ -117,8 +117,8 @@ export function ContactTable() {
     {
       field: 'tags',
       headerName: 'Tags',
-      flex: 1,
-      minWidth: 140,
+      flex: 1.5,
+      minWidth: 180,
       sortable: false,
       renderCell: (params: GridRenderCellParams<IContact, string[]>) => (
         <TagChips tags={params.value} />

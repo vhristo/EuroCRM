@@ -9,8 +9,7 @@ import {
   ListItemButton,
   ListItemIcon,
   ListItemText,
-  Typography,
-  Divider,
+  ListSubheader,
   Box,
 } from '@mui/material'
 import DashboardIcon from '@mui/icons-material/Dashboard'
@@ -25,25 +24,43 @@ import SettingsIcon from '@mui/icons-material/Settings'
 import DynamicFormIcon from '@mui/icons-material/DynamicForm'
 import CampaignIcon from '@mui/icons-material/Campaign'
 import SmartToyIcon from '@mui/icons-material/SmartToy'
-import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import Brand from '@/components/layout/Brand'
+import { useAppDispatch } from '@/store/hooks'
 import { setSidebarOpen } from '@/store/slices/uiSlice'
 import { useTheme, useMediaQuery } from '@mui/material'
 
 const DRAWER_WIDTH = 240
 
-const navItems = [
-  { label: 'Dashboard', href: '/dashboard', icon: <DashboardIcon /> },
-  { label: 'Pipeline', href: '/pipeline', icon: <ViewKanbanIcon /> },
-  { label: 'Contacts', href: '/contacts', icon: <PeopleIcon /> },
-  { label: 'Deals', href: '/deals', icon: <HandshakeIcon /> },
-  { label: 'Leads', href: '/leads', icon: <LeaderboardIcon /> },
-  { label: 'Activities', href: '/activities', icon: <EventNoteIcon /> },
-  { label: 'Email', href: '/email', icon: <EmailIcon /> },
-  { label: 'Campaigns', href: '/campaigns', icon: <CampaignIcon /> },
-  { label: 'Web Forms', href: '/web-forms', icon: <DynamicFormIcon /> },
-  { label: 'Automations', href: '/workflows', icon: <SmartToyIcon /> },
-  { label: 'Reports', href: '/reports', icon: <BarChartIcon /> },
-  { label: 'Settings', href: '/settings', icon: <SettingsIcon /> },
+const navGroups = [
+  {
+    items: [{ label: 'Dashboard', href: '/dashboard', icon: <DashboardIcon /> }],
+  },
+  {
+    title: 'Sales',
+    items: [
+      { label: 'Pipeline', href: '/pipeline', icon: <ViewKanbanIcon /> },
+      { label: 'Contacts', href: '/contacts', icon: <PeopleIcon /> },
+      { label: 'Deals', href: '/deals', icon: <HandshakeIcon /> },
+      { label: 'Leads', href: '/leads', icon: <LeaderboardIcon /> },
+      { label: 'Activities', href: '/activities', icon: <EventNoteIcon /> },
+    ],
+  },
+  {
+    title: 'Marketing',
+    items: [
+      { label: 'Email', href: '/email', icon: <EmailIcon /> },
+      { label: 'Campaigns', href: '/campaigns', icon: <CampaignIcon /> },
+      { label: 'Web Forms', href: '/web-forms', icon: <DynamicFormIcon /> },
+      { label: 'Automations', href: '/workflows', icon: <SmartToyIcon /> },
+    ],
+  },
+  {
+    title: 'Company',
+    items: [
+      { label: 'Reports', href: '/reports', icon: <BarChartIcon /> },
+      { label: 'Settings', href: '/settings', icon: <SettingsIcon /> },
+    ],
+  },
 ]
 
 interface SidebarProps {
@@ -62,91 +79,68 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
     onClose()
   }
 
+  // Only `sx` here: on phones the menu is outside `#__next`, where Tailwind has no effect
   const drawerContent = (
-    <div className="flex flex-col h-full">
-      {/* Logo / Brand */}
-      <Box className="flex items-center px-4 py-5">
-        <Box
-          sx={{
-            width: 32,
-            height: 32,
-            borderRadius: 1,
-            bgcolor: 'primary.main',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            mr: 1.5,
-          }}
-        >
-          <Typography
-            variant="body2"
-            sx={{ color: 'white', fontWeight: 700, fontSize: '0.8rem' }}
-          >
-            EC
-          </Typography>
-        </Box>
-        <Typography variant="h6" sx={{ fontWeight: 700, color: 'text.primary' }}>
-          EuroCRM
-        </Typography>
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', height: 64, px: 2.5, flexShrink: 0 }}>
+        <Brand />
       </Box>
 
-      <Divider />
-
-      {/* Navigation */}
-      <List className="flex-1 py-2" disablePadding>
-        {navItems.map((item) => {
-          const isActive =
-            pathname === item.href ||
-            (item.href !== '/dashboard' && pathname.startsWith(item.href))
-
-          return (
-            <ListItem key={item.href} disablePadding sx={{ px: 1, py: 0.25 }}>
-              <ListItemButton
-                component={Link}
-                href={item.href}
-                onClick={isMobile ? handleClose : undefined}
-                selected={isActive}
-                sx={{
-                  borderRadius: 2,
-                  '&.Mui-selected': {
-                    bgcolor: 'primary.50',
-                    color: 'primary.700',
-                    '& .MuiListItemIcon-root': { color: 'primary.600' },
-                    '&:hover': { bgcolor: 'primary.100' },
-                  },
-                  '&:hover': { bgcolor: 'action.hover' },
-                }}
-              >
-                <ListItemIcon
-                  sx={{
-                    minWidth: 36,
-                    color: isActive ? 'primary.600' : 'text.secondary',
-                  }}
+      <Box component="nav" sx={{ flex: 1, overflowY: 'auto', px: 1.5, pb: 2 }}>
+        {navGroups.map((group, i) => (
+          <List
+            key={group.title ?? i}
+            disablePadding
+            subheader={
+              group.title && (
+                <ListSubheader
+                  disableSticky
+                  sx={{ px: 1.5, pt: 2, pb: 0.5, lineHeight: 1.5, fontSize: '0.75rem', fontWeight: 500 }}
                 >
-                  {item.icon}
-                </ListItemIcon>
-                <ListItemText
-                  primary={item.label}
-                  primaryTypographyProps={{
-                    fontSize: '0.875rem',
-                    fontWeight: isActive ? 600 : 400,
-                  }}
-                />
-              </ListItemButton>
-            </ListItem>
-          )
-        })}
-      </List>
+                  {group.title}
+                </ListSubheader>
+              )
+            }
+          >
+            {group.items.map((item) => {
+              const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`)
 
-      <Divider />
-
-      {/* Footer */}
-      <Box className="px-4 py-3">
-        <Typography variant="caption" color="text.disabled">
-          EuroCRM v1.0
-        </Typography>
+              return (
+                <ListItem key={item.href} disablePadding sx={{ py: '1px' }}>
+                  <ListItemButton
+                    component={Link}
+                    href={item.href}
+                    onClick={isMobile ? handleClose : undefined}
+                    selected={isActive}
+                    aria-current={isActive ? 'page' : undefined}
+                    sx={{
+                      borderRadius: 2,
+                      px: 1.5,
+                      py: 0.75,
+                      color: 'grey.700',
+                      '& .MuiListItemIcon-root': { minWidth: 32, color: 'grey.500' },
+                      '& .MuiSvgIcon-root': { fontSize: 20 },
+                      '&:hover': { bgcolor: 'grey.100' },
+                      '&.Mui-selected, &.Mui-selected:hover': {
+                        bgcolor: 'primary.50',
+                        color: 'primary.700',
+                        '& .MuiListItemIcon-root': { color: 'primary.600' },
+                      },
+                    }}
+                  >
+                    <ListItemIcon>{item.icon}</ListItemIcon>
+                    <ListItemText
+                      primary={item.label}
+                      primaryTypographyProps={{ fontSize: '0.875rem', fontWeight: isActive ? 600 : 500 }}
+                    />
+                  </ListItemButton>
+                </ListItem>
+              )
+            })}
+          </List>
+        ))}
       </Box>
-    </div>
+    </Box>
   )
 
   // Mobile: temporary drawer (slides in/out)
