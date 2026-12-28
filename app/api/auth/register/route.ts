@@ -8,6 +8,7 @@ import {
   setRefreshCookie,
   listOrganizations,
 } from '@/lib/session'
+import { canRegister } from '@/lib/registration'
 import { seedOrganization } from '@/lib/orgBootstrap'
 import User from '@/models/User'
 import Organization from '@/models/Organization'
@@ -15,6 +16,14 @@ import Membership from '@/models/Membership'
 
 export async function POST(req: NextRequest) {
   try {
+    // Before anything else, so that it does not tell who has an account
+    if (!(await canRegister())) {
+      return NextResponse.json(
+        { error: 'Registration is closed. Ask for an invitation.', code: 'REGISTRATION_CLOSED' },
+        { status: 403 }
+      )
+    }
+
     const parsed = RegisterSchema.safeParse(await req.json())
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 })

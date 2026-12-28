@@ -20,7 +20,12 @@ import { useAppDispatch } from '@/store/hooks'
 import { setSession } from '@/store/slices/authSlice'
 import type { IAuthResponse } from '@/types/auth'
 
-export default function LoginForm({ canResetPassword }: { canResetPassword: boolean }) {
+interface LoginFormProps {
+  canResetPassword: boolean
+  canRegister: boolean
+}
+
+export default function LoginForm({ canResetPassword, canRegister }: LoginFormProps) {
   const router = useRouter()
   const dispatch = useAppDispatch()
   const [serverError, setServerError] = useState<string | null>(null)
@@ -156,17 +161,19 @@ export default function LoginForm({ canResetPassword }: { canResetPassword: bool
           </CardContent>
         </Card>
 
-        <Typography
-          variant="body2"
-          color="text.secondary"
-          align="center"
-          sx={{ mt: 3 }}
-        >
-          Don&apos;t have an account?{' '}
-          <Link href="/register" className="text-primary-600 hover:underline font-medium">
-            Create one
-          </Link>
-        </Typography>
+        {canRegister && (
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            align="center"
+            sx={{ mt: 3 }}
+          >
+            Don&apos;t have an account?{' '}
+            <Link href="/register" className="text-primary-600 hover:underline font-medium">
+              Create one
+            </Link>
+          </Typography>
+        )}
       </div>
     </div>
   )
